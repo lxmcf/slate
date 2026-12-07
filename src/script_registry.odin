@@ -37,6 +37,7 @@ Script_Module :: enum {
     Hash_Grid,
     Quadtree,
     Terminal,
+    Texture,
 }
 
 Script_Modules :: bit_set[Script_Module]
@@ -78,6 +79,7 @@ SCRIPT_MODULE_ENTRIES := [?]Script_Module_Entry {
     {.Hash_Grid, script_register_module_hash_grid},
     {.Quadtree, script_register_module_quadtree},
     {.Terminal, script_register_module_terminal},
+    {.Texture, script_register_module_texture},
 }
 
 @(private)

@@ -157,6 +157,65 @@ sound_get_base_pitch :: proc(handle: Sound_Handle) -> f32 {
 }
 
 // =============================================================================
+// Runtime Creation & Unregistration
+// =============================================================================
+
+create_sound_from_pcm :: proc(resource_id: string, samples: []u8, sample_rate: int, sample_size: int = 8, channels: int = 1, group_id: string = "", base_volume: f32 = 1.0, base_pitch: f32 = 1.0) -> Sound_Handle {
+    if len(samples) == 0 || sample_rate <= 0 || channels <= 0 || (sample_size != 8 && sample_size != 16) {
+        return {}
+    }
+
+    bytes_per_frame := channels * (sample_size / 8)
+    frame_count := len(samples) / bytes_per_frame
+    if frame_count <= 0 {
+        return {}
+    }
+
+    wave := rl.Wave {
+        frameCount = u32(frame_count),
+        sampleRate = u32(sample_rate),
+        sampleSize = u32(sample_size),
+        channels   = u32(channels),
+        data       = raw_data(samples),
+    }
+
+    raylib_sound := rl.LoadSoundFromWave(wave)
+    if !rl.IsSoundValid(raylib_sound) {
+        log.errorf("Raylib failed to upload PCM sound '%s'", resource_id)
+        return {}
+    }
+
+    variations := make([]rl.Sound, 1, context.allocator)
+    variations[0] = raylib_sound
+
+    group_hash := len(group_id) > 0 ? resource_hash(group_id) : Resource_Hash(0)
+    sound_hash := register_resource_id(resource_id)
+
+    asset := Sound_Asset {
+        variations     = variations,
+        group_hash     = group_hash,
+        base_volume    = clamp(base_volume, 0.0, 1.0),
+        base_pitch     = max(0.001, base_pitch),
+        pitch_variance = 0.0,
+    }
+
+    return registry_register(&_sound_manager.registry, sound_hash, asset)
+}
+
+unregister_sound_by_handle :: proc(handle: Sound_Handle) -> bool {
+    return registry_remove(&_sound_manager.registry, handle)
+}
+
+unregister_sound_by_resource_id :: proc(resource_id: string) -> bool {
+    return registry_remove(&_sound_manager.registry, resource_hash(resource_id))
+}
+
+unregister_sound :: proc {
+    unregister_sound_by_handle,
+    unregister_sound_by_resource_id,
+}
+
+// =============================================================================
 // Public Standard Playback
 // =============================================================================
 

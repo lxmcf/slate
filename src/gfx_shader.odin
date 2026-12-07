@@ -249,6 +249,22 @@ shader_set_integer :: proc(handle: Shader_Handle, uniform_name: string, value: i
     }
 }
 
+shader_set_texture :: proc(handle: Shader_Handle, uniform_name: string, texture_handle: Texture_Handle) {
+    if texture_is_packed(texture_handle) {
+        log.warnf("Cannot bind packed atlas texture to shader uniform '%s'; set 'packed: false'", uniform_name)
+        return
+    }
+
+    raylib_texture, texture_found := texture_get_raylib_texture(texture_handle)
+    if !texture_found {
+        return
+    }
+
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        rl.SetShaderValueTexture(raylib_shader, location, raylib_texture)
+    }
+}
+
 // =============================================================================
 // Scene Lighting & Fog Management
 // =============================================================================

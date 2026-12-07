@@ -178,6 +178,22 @@ slate.NSlice_Layout = {
     Three_Slice_Horizontal = 2,
 }
 
+---Texture sampling filter mode.
+---@enum slate.Texture_Filter
+slate.Texture_Filter = {
+    Point = 0,
+    Bilinear = 1,
+}
+
+---Texture UV wrapping mode.
+---@enum slate.Texture_Wrap
+slate.Texture_Wrap = {
+    Repeat = 0,
+    Clamp = 1,
+    Mirror_Repeat = 2,
+    Mirror_Clamp = 3,
+}
+
 ---Model material texture/colour map slots.
 ---@alias slate.Material_Map
 ---| "albedo" | "diffuse"
@@ -270,3 +286,9 @@ slate.NSlice_Layout = {
 
 ---Font horizontal text alignment.
 ---@alias slate.Text_Alignment "left" | "centre" | "center" | "right" | integer
+
+---Texture filter name identifiers.
+---@alias slate.Texture_Filter_Name "point" | "nearest" | "bilinear" | "linear"
+
+---Texture wrap name identifiers.
+---@alias slate.Texture_Wrap_Name "repeat" | "wrap" | "clamp" | "mirror_repeat" | "mirror_clamp"

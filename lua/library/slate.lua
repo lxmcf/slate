@@ -28,6 +28,7 @@
 ---@field sprite slate.sprite
 ---@field storage slate.storage
 ---@field terminal slate.terminal
+---@field texture slate.texture
 ---@field tileset slate.tileset
 ---@field vfs slate.vfs
 ---@field view slate.view

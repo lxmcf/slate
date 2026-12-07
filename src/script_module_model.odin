@@ -536,9 +536,13 @@ lua_model_set_material_texture :: proc "c" (L: ^lua.State) -> i32 {
     }
 
     material_index := lua_argument_integer(L, 2)
-    texture_resource_id := lua_argument_string(L, 3)
     map_type := lua_argument_material_map(L, 4, .Albedo)
 
+    if texture_handle, texture_valid := script_to_handle(L, 3, TEXTURE_METATABLE, Texture); texture_valid {
+        return lua_return_boolean(L, model_set_material_texture(model_handle, material_index, texture_handle, map_type))
+    }
+
+    texture_resource_id := lua_argument_string(L, 3)
     return lua_return_boolean(L, model_set_material_texture(model_handle, material_index, texture_resource_id, map_type))
 }
 

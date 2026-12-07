@@ -188,12 +188,12 @@ function Model_Handle:set_mesh_material(mesh_index, material_index) end
 ---@param map_type? slate.Material_Map | string | integer Default is Albedo.
 function Model_Handle:set_material_colour(material_index, colour, map_type) end
 
----Loads a VFS texture and assigns it to a material map slot on this model.
+---Assigns a registered Texture_Handle or loads a VFS image into a material map slot on this model.
 ---@param material_index integer Zero-based material index.
----@param texture_resource_id string VFS resource identifier (e.g. `"mymod:textures/hero.png"`).
+---@param texture slate.Texture_Handle | string Texture handle or VFS resource identifier (e.g. `"mymod:hero_albedo"` or `"mymod:textures/hero.png"`).
 ---@param map_type? slate.Material_Map | string | integer Default is Albedo.
 ---@return boolean success
-function Model_Handle:set_material_texture(material_index, texture_resource_id, map_type) end
+function Model_Handle:set_material_texture(material_index, texture, map_type) end
 
 ---Retrieves minimum and maximum bounding box coordinates.
 ---@return number? minimum_x, number? minimum_y, number? minimum_z, number? maximum_x, number? maximum_y, number? maximum_z
@@ -411,13 +411,13 @@ function slate.model.set_mesh_material(model, mesh_index, material_index) end
 ---@param map_type? slate.Material_Map | string | integer Default is Albedo.
 function slate.model.set_material_colour(model, material_index, colour, map_type) end
 
----Loads a VFS texture and assigns it to a material map slot on a model.
+---Assigns a registered Texture_Handle or loads a VFS image into a material map slot on a model.
 ---@param model slate.Model_Handle | string
 ---@param material_index integer
----@param texture_resource_id string VFS resource identifier (e.g. `"mymod:textures/hero.png"`).
+---@param texture slate.Texture_Handle | string Texture handle or VFS resource identifier (e.g. `"mymod:hero_albedo"` or `"mymod:textures/hero.png"`).
 ---@param map_type? slate.Material_Map | string | integer Default is Albedo.
 ---@return boolean success
-function slate.model.set_material_texture(model, material_index, texture_resource_id, map_type) end
+function slate.model.set_material_texture(model, material_index, texture, map_type) end
 
 ---Retrieves minimum and maximum bounding box coordinates for a model.
 ---@param model slate.Model_Handle | string

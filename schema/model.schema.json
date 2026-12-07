@@ -49,7 +49,7 @@
         },
         "texture": {
             "type": "string",
-            "description": "Optional relative path or resource identifier for an albedo texture override on material index 0."
+            "description": "Optional texture asset identifier (e.g. 'brick_albedo', 'mymod:brick_albedo') or path to an image in 'files/' for an albedo override on material index 0."
         },
         "materials": {
             "type": "object",
@@ -109,7 +109,31 @@
             "properties": {
                 "albedo": {
                     "type": "string",
-                    "description": "Relative path or resource identifier to an albedo texture override."
+                    "description": "Texture asset identifier or relative path to an image in 'files/' for the albedo (diffuse) map."
+                },
+                "metalness": {
+                    "type": "string",
+                    "description": "Texture asset identifier or relative path to an image in 'files/' for the metalness map."
+                },
+                "normal": {
+                    "type": "string",
+                    "description": "Texture asset identifier or relative path to an image in 'files/' for the tangent-space normal map."
+                },
+                "roughness": {
+                    "type": "string",
+                    "description": "Texture asset identifier or relative path to an image in 'files/' for the roughness map."
+                },
+                "occlusion": {
+                    "type": "string",
+                    "description": "Texture asset identifier or relative path to an image in 'files/' for the ambient occlusion map."
+                },
+                "emission": {
+                    "type": "string",
+                    "description": "Texture asset identifier or relative path to an image in 'files/' for the emissive map."
+                },
+                "height": {
+                    "type": "string",
+                    "description": "Texture asset identifier or relative path to an image in 'files/' for the height/displacement map."
                 },
                 "colour": {
                     "$ref": "#/definitions/colour",

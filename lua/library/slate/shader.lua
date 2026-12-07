@@ -52,6 +52,11 @@ function Shader_Handle:set_colour(uniform_name, colour) end
 ---@param value integer
 function Shader_Handle:set_integer(uniform_name, value) end
 
+---Binds a standalone texture to a sampler2D shader uniform.
+---@param uniform_name string
+---@param texture slate.Texture_Handle | string
+function Shader_Handle:set_texture(uniform_name, texture) end
+
 ---Updates lighting uniform values for this shader against a camera perspective.
 ---@param camera? slate.Camera_Handle | string Optional camera handle or identifier (defaults to active camera).
 function Shader_Handle:update_lighting(camera) end
@@ -122,6 +127,12 @@ function slate.shader.set_colour(shader, uniform_name, colour) end
 ---@param uniform_name string
 ---@param value integer
 function slate.shader.set_integer(shader, uniform_name, value) end
+
+---Binds a standalone texture to a sampler2D uniform on a shader.
+---@param shader slate.Shader_Handle | string
+---@param uniform_name string
+---@param texture slate.Texture_Handle | string
+function slate.shader.set_texture(shader, uniform_name, texture) end
 
 ---Configures the directional sun light direction and colour.
 ---@param direction_x number

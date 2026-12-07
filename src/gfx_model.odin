@@ -47,14 +47,15 @@ Applied_Animation_Pose :: struct {
 
 @(private)
 Model_Asset :: struct {
-    model:             rl.Model,
-    animations:        []rl.ModelAnimation,
-    animation_count:   int,
-    animation_map:     map[string]int,
-    animation_fps:     f32,
-    bounds:            Bounding_Box,
-    override_textures: [dynamic]rl.Texture2D,
-    applied_pose:      Applied_Animation_Pose,
+    model:                rl.Model,
+    animations:           []rl.ModelAnimation,
+    animation_count:      int,
+    animation_map:        map[string]int,
+    animation_fps:        f32,
+    bounds:               Bounding_Box,
+    override_textures:    [dynamic]rl.Texture2D,
+    borrowed_texture_ids: [dynamic]u32,
+    applied_pose:         Applied_Animation_Pose,
 }
 
 Model_Handle :: Handle(Model_Asset)
@@ -152,8 +153,6 @@ model_destroy :: proc(model_asset: ^Model_Asset) {
     }
 
     if model_asset.model.meshCount > 0 || model_asset.model.materialCount > 0 {
-        // Shaders assigned to models are owned by SHADER_SUBSYSTEM; reset to Raylib's
-        // default shader ID so UnloadModel does not double-free shared shader programmes.
         if model_asset.model.materials != nil && model_asset.model.materialCount > 0 {
             default_shader_id := rlgl.GetShaderIdDefault()
             for index in 0 ..< int(model_asset.model.materialCount) {
@@ -162,11 +161,25 @@ model_destroy :: proc(model_asset: ^Model_Asset) {
                     material.shader.id = default_shader_id
                     material.shader.locs = nil
                 }
+
+                if material.maps != nil && len(model_asset.borrowed_texture_ids) > 0 {
+                    for map_slot in rl.MaterialMapIndex {
+                        texture_id := material.maps[map_slot].texture.id
+                        if texture_id > 0 && slice.contains(model_asset.borrowed_texture_ids[:], texture_id) {
+                            material.maps[map_slot].texture = {}
+                        }
+                    }
+                }
             }
         }
 
         rl.UnloadModel(model_asset.model)
         model_asset.model = {}
+    }
+
+    if model_asset.borrowed_texture_ids != nil {
+        delete(model_asset.borrowed_texture_ids)
+        model_asset.borrowed_texture_ids = nil
     }
 }
 
@@ -381,13 +394,31 @@ model_set_material_colour :: proc(handle: Model_Handle, material_index: int, col
     model_asset.model.materials[material_index].maps[rl.MaterialMapIndex(map_type)].color = colour
 }
 
-model_set_material_texture :: proc(handle: Model_Handle, material_index: int, texture_resource_id: string, map_type: Material_Map = .Albedo) -> bool {
+model_set_material_texture_by_handle :: proc(handle: Model_Handle, material_index: int, texture_handle: Texture_Handle, map_type: Material_Map = .Albedo) -> bool {
     model_asset, found := registry_get(&_model_manager.registry, handle)
     if !found || material_index < 0 || material_index >= int(model_asset.model.materialCount) {
         return false
     }
 
+    return assign_material_texture_handle(model_asset, material_index, texture_handle, rl.MaterialMapIndex(map_type))
+}
+
+model_set_material_texture_by_resource_id :: proc(handle: Model_Handle, material_index: int, texture_resource_id: string, map_type: Material_Map = .Albedo) -> bool {
+    model_asset, found := registry_get(&_model_manager.registry, handle)
+    if !found || material_index < 0 || material_index >= int(model_asset.model.materialCount) {
+        return false
+    }
+
+    if texture_handle, texture_found := get_texture_handle(texture_resource_id); texture_found {
+        return assign_material_texture_handle(model_asset, material_index, texture_handle, rl.MaterialMapIndex(map_type))
+    }
+
     return assign_material_texture_from_vfs(model_asset, material_index, texture_resource_id, rl.MaterialMapIndex(map_type))
+}
+
+model_set_material_texture :: proc {
+    model_set_material_texture_by_handle,
+    model_set_material_texture_by_resource_id,
 }
 
 // =============================================================================
@@ -808,8 +839,14 @@ draw_model_animated_wires :: proc(animator: ^Model_Animator, position: Vector3, 
 @(private = "file")
 model_loader :: proc(files: []VFS_File) {
     Model_Material_JSON :: struct {
-        albedo: string,
-        colour: Maybe(string),
+        albedo:    string,
+        metalness: string,
+        normal:    string,
+        roughness: string,
+        occlusion: string,
+        emission:  string,
+        height:    string,
+        colour:    Maybe(string),
     }
 
     Model_JSON :: struct {
@@ -823,6 +860,33 @@ model_loader :: proc(files: []VFS_File) {
         shader:          string,
         texture:         string,
         materials:       map[string]Model_Material_JSON,
+    }
+
+    assign_model_map_from_reference :: proc(
+        file: VFS_File,
+        model_asset: ^Model_Asset,
+        material_index: int,
+        reference: string,
+        map_index: rl.MaterialMapIndex,
+        scratch_buffer: ^[512]u8,
+    ) {
+        if len(reference) == 0 {
+            return
+        }
+
+        texture_identifier := vfs_resolve_relative_id(file, reference, scratch_buffer)
+        if texture_handle, found := get_texture_handle(texture_identifier); found {
+            assign_material_texture_handle(model_asset, material_index, texture_handle, map_index)
+            return
+        }
+
+        if file_identifier, file_found := vfs_resolve_asset_file_id(file, reference, scratch_buffer, .Files); file_found {
+            assign_material_texture_from_vfs(model_asset, material_index, file_identifier, map_index)
+            return
+        }
+
+        fallback_identifier, _ := vfs_resolve_asset_file_id(file, reference, scratch_buffer, .Assets)
+        assign_material_texture_from_vfs(model_asset, material_index, fallback_identifier, map_index)
     }
 
     model_path_buffer: [512]u8
@@ -851,7 +915,10 @@ model_loader :: proc(files: []VFS_File) {
             continue
         }
 
-        model_resource_id, model_found := vfs_resolve_asset_file_id(file, manifest.file, &model_path_buffer, .Assets)
+        model_resource_id, model_found := vfs_resolve_asset_file_id(file, manifest.file, &model_path_buffer, .Files)
+        if !model_found {
+            model_resource_id, model_found = vfs_resolve_asset_file_id(file, manifest.file, &model_path_buffer, .Assets)
+        }
         if !model_found {
             log.errorf("Model file '%s' not found for '%s'", model_resource_id, vfs_file_identifier(file))
             continue
@@ -879,13 +946,13 @@ model_loader :: proc(files: []VFS_File) {
         raylib_model.transform = transform
 
         if len(manifest.shader) > 0 {
-            shader_id := vfs_resolve_relative_id(file, manifest.shader, &scratch_buffer)
-            if shader_handle, shader_found := get_shader_handle(shader_id); shader_found {
+            shader_identifier := vfs_resolve_relative_id(file, manifest.shader, &scratch_buffer)
+            if shader_handle, shader_found := get_shader_handle(shader_identifier); shader_found {
                 if raylib_shader, shader_valid := shader_get_raylib_shader(shader_handle); shader_valid {
                     apply_shader_to_all_materials(&raylib_model, raylib_shader)
                 }
             } else {
-                log.warnf("Shader '%s' not found for model '%s'", shader_id, vfs_file_identifier(file))
+                log.warnf("Shader '%s' not found for model '%s'", shader_identifier, vfs_file_identifier(file))
             }
         } else if !manifest.unlit {
             if lighting_shader_handle, shader_found := get_shader_handle(DEFAULT_LIGHTING_SHADER_RESOURCE_ID); shader_found {
@@ -901,7 +968,11 @@ model_loader :: proc(files: []VFS_File) {
         animation_source := len(manifest.animations_file) > 0 ? manifest.animations_file : manifest.file
 
         if len(manifest.animations_file) > 0 || model_format_supports_animations(animation_source) {
-            animation_resource_id, animation_found := vfs_resolve_asset_file_id(file, animation_source, &animation_path_buffer, .Assets)
+            animation_resource_id, animation_found := vfs_resolve_asset_file_id(file, animation_source, &animation_path_buffer, .Files)
+            if !animation_found {
+                animation_resource_id, animation_found = vfs_resolve_asset_file_id(file, animation_source, &animation_path_buffer, .Assets)
+            }
+
             if animation_found {
                 cstring_animation_path := buffer_write_cstring(&cstring_buffer, animation_resource_id)
 
@@ -938,12 +1009,12 @@ model_loader :: proc(files: []VFS_File) {
         effective_fps := manifest.animation_fps > 0.0 ? manifest.animation_fps : DEFAULT_MODEL_ANIMATION_FPS
 
         asset := Model_Asset {
-            model = raylib_model,
-            animations = animations_slice,
+            model           = raylib_model,
+            animations      = animations_slice,
             animation_count = int(loaded_animation_count),
-            animation_map = animation_map,
-            animation_fps = effective_fps,
-            bounds = Bounding_Box{minimum = raylib_bounding_box.min, maximum = raylib_bounding_box.max},
+            animation_map   = animation_map,
+            animation_fps   = effective_fps,
+            bounds          = Bounding_Box{minimum = raylib_bounding_box.min, maximum = raylib_bounding_box.max},
         }
 
         model_identifier := vfs_build_asset_id(file, manifest.name, &scratch_buffer)
@@ -952,8 +1023,7 @@ model_loader :: proc(files: []VFS_File) {
 
         if stored_asset, stored_ok := registry_get(&_model_manager.registry, handle); stored_ok {
             if len(manifest.texture) > 0 && stored_asset.model.materialCount > 0 {
-                texture_id, _ := vfs_resolve_asset_file_id(file, manifest.texture, &scratch_buffer, .Assets)
-                assign_material_texture_from_vfs(stored_asset, 0, texture_id, .ALBEDO)
+                assign_model_map_from_reference(file, stored_asset, 0, manifest.texture, .ALBEDO, &scratch_buffer)
             }
 
             for material_key, material_data in manifest.materials {
@@ -962,10 +1032,13 @@ model_loader :: proc(files: []VFS_File) {
                     continue
                 }
 
-                if len(material_data.albedo) > 0 {
-                    texture_id, _ := vfs_resolve_asset_file_id(file, material_data.albedo, &scratch_buffer, .Assets)
-                    assign_material_texture_from_vfs(stored_asset, material_index, texture_id, .ALBEDO)
-                }
+                assign_model_map_from_reference(file, stored_asset, material_index, material_data.albedo, .ALBEDO, &scratch_buffer)
+                assign_model_map_from_reference(file, stored_asset, material_index, material_data.metalness, .METALNESS, &scratch_buffer)
+                assign_model_map_from_reference(file, stored_asset, material_index, material_data.normal, .NORMAL, &scratch_buffer)
+                assign_model_map_from_reference(file, stored_asset, material_index, material_data.roughness, .ROUGHNESS, &scratch_buffer)
+                assign_model_map_from_reference(file, stored_asset, material_index, material_data.occlusion, .OCCLUSION, &scratch_buffer)
+                assign_model_map_from_reference(file, stored_asset, material_index, material_data.emission, .EMISSION, &scratch_buffer)
+                assign_model_map_from_reference(file, stored_asset, material_index, material_data.height, .HEIGHT, &scratch_buffer)
 
                 if colour_string, has_colour := material_data.colour.?; has_colour {
                     if parsed_colour, valid_colour := parse_colour(colour_string); valid_colour {
@@ -1218,4 +1291,46 @@ apply_animator_pose :: proc(model_asset: ^Model_Asset, animator: ^Model_Animator
     } else {
         apply_animation_pose_impl(model_asset, animator.animation_index, frame_b)
     }
+}
+
+@(private = "file")
+release_previous_material_texture :: proc(model_asset: ^Model_Asset, old_texture_id: u32, replacement_id: u32) {
+    if old_texture_id == 0 || old_texture_id == replacement_id {
+        return
+    }
+
+    #reverse for tracked_texture, tracked_index in model_asset.override_textures {
+        if tracked_texture.id == old_texture_id {
+            rl.UnloadTexture(tracked_texture)
+            unordered_remove(&model_asset.override_textures, tracked_index)
+            return
+        }
+    }
+}
+
+@(private = "file")
+assign_material_texture_handle :: proc(model_asset: ^Model_Asset, material_index: int, texture_handle: Texture_Handle, map_index: rl.MaterialMapIndex) -> bool {
+    if model_asset == nil || material_index < 0 || material_index >= int(model_asset.model.materialCount) {
+        return false
+    }
+
+    if texture_is_packed(texture_handle) {
+        log.warn("Cannot assign an atlas-packed Texture_Handle to a 3D model material; set 'packed: false'")
+        return false
+    }
+
+    raylib_texture, valid := texture_get_raylib_texture(texture_handle)
+    if !valid {
+        return false
+    }
+
+    old_texture := model_asset.model.materials[material_index].maps[map_index].texture
+    rl.SetMaterialTexture(&model_asset.model.materials[material_index], map_index, raylib_texture)
+    release_previous_material_texture(model_asset, old_texture.id, raylib_texture.id)
+
+    if !slice.contains(model_asset.borrowed_texture_ids[:], raylib_texture.id) {
+        append(&model_asset.borrowed_texture_ids, raylib_texture.id)
+    }
+
+    return true
 }

@@ -1,0 +1,50 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "TextureData",
+    "description": "Definition file for a standalone or optionally atlas-packed 2D/3D texture.",
+    "type": "object",
+    "required": ["file"],
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "Path or URL to the JSON schema definition file."
+        },
+        "file": {
+            "type": "string",
+            "description": "Relative path or resource identifier to the source image file in the 'files/' domain (e.g. 'textures/brick.png' resolves to '<current_mod>:textures/brick.png')."
+        },
+        "name": {
+            "type": "string",
+            "description": "Optional custom resource identifier override for this texture. If omitted, the VFS file path without extension is used."
+        },
+        "filter": {
+            "type": "string",
+            "description": "Texture sampling filter mode (trilinear is used automatically when 'bilinear' is paired with 'mipmaps': true).",
+            "enum": ["point", "nearest", "bilinear", "linear"],
+            "default": "point"
+        },
+        "wrap": {
+            "type": "string",
+            "description": "UV coordinate wrapping mode for standalone textures.",
+            "enum": [
+                "clamp",
+                "repeat",
+                "wrap",
+                "mirror_repeat",
+                "mirror_clamp"
+            ],
+            "default": "clamp"
+        },
+        "mipmaps": {
+            "type": "boolean",
+            "default": false,
+            "description": "If true, generates GPU mipmaps for standalone textures (incompatible with 'packed': true)."
+        },
+        "packed": {
+            "type": "boolean",
+            "default": false,
+            "description": "If true, stages the texture into the global sprite atlas at startup for 2D batching (requires 'wrap': 'clamp' and 'mipmaps': false)."
+        }
+    },
+    "additionalProperties": false
+}
