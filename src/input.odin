@@ -74,6 +74,8 @@ _input_manager: struct {
     active_cursor:         Cursor,
     gamepad_connected:     [MAXIMUM_GAMEPADS]bool,
     terminal_listener:     Event_Listener_Handle,
+    frame:                 u64,
+    terminal_closed_frame: u64,
 }
 
 // =============================================================================
@@ -84,6 +86,7 @@ _input_manager: struct {
 INPUT_SUBSYSTEM :: Subsystem {
     label    = "Input",
     init     = input_init,
+    pre_step = input_pre_step,
     step     = input_step,
     shutdown = input_shutdown,
 }
@@ -110,6 +113,22 @@ input_init :: proc() -> bool {
     _input_manager.is_initialised = true
 
     return true
+}
+
+@(private = "file")
+input_pre_step :: proc(delta_time: f32) {
+    // Runs before the terminal's pre_step, so a close later this frame is
+    // stamped with this frame's number
+    _input_manager.frame += 1
+}
+
+// True while the terminal is open, and for the rest of the frame it closes
+// on. The key that closed it (Escape or the toggle key) is still down this
+// frame, so without this it would also reach the game, e.g. Escape opening
+// a pause menu, or the backtick being typed into a text box.
+@(private = "file")
+input_is_blocked :: #force_inline proc() -> bool {
+    return terminal_is_open() || (_input_manager.terminal_closed_frame == _input_manager.frame && _input_manager.frame != 0)
 }
 
 @(private = "file")
@@ -191,7 +210,7 @@ has_clipboard_text :: proc() -> bool {
 // =============================================================================
 
 is_mouse_button_pressed :: #force_inline proc(button: Mouse_Button) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -203,7 +222,7 @@ is_mouse_button_pressed_raw :: #force_inline proc(button: Mouse_Button) -> bool 
 }
 
 is_mouse_button_down :: #force_inline proc(button: Mouse_Button) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -215,7 +234,7 @@ is_mouse_button_down_raw :: #force_inline proc(button: Mouse_Button) -> bool {
 }
 
 is_mouse_button_released :: #force_inline proc(button: Mouse_Button) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -227,7 +246,7 @@ is_mouse_button_released_raw :: #force_inline proc(button: Mouse_Button) -> bool
 }
 
 get_mouse_wheel :: #force_inline proc() -> f32 {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return 0.0
     }
 
@@ -239,7 +258,7 @@ get_mouse_wheel_raw :: #force_inline proc() -> f32 {
 }
 
 get_mouse_position :: #force_inline proc() -> Vector2 {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return {}
     }
 
@@ -251,7 +270,7 @@ get_mouse_position_raw :: #force_inline proc() -> Vector2 {
 }
 
 get_mouse_delta :: #force_inline proc() -> Vector2 {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return {0, 0}
     }
 
@@ -309,7 +328,7 @@ get_mouse_cursor :: proc() -> Cursor {
 // =============================================================================
 
 is_key_pressed :: #force_inline proc(key: Key) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -321,7 +340,7 @@ is_key_pressed_raw :: #force_inline proc(key: Key) -> bool {
 }
 
 is_key_down :: #force_inline proc(key: Key) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -333,7 +352,7 @@ is_key_down_raw :: #force_inline proc(key: Key) -> bool {
 }
 
 is_key_released :: #force_inline proc(key: Key) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -345,7 +364,7 @@ is_key_released_raw :: #force_inline proc(key: Key) -> bool {
 }
 
 is_key_pressed_repeat :: #force_inline proc(key: Key) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -357,7 +376,7 @@ is_key_pressed_repeat_raw :: #force_inline proc(key: Key) -> bool {
 }
 
 get_char_pressed :: #force_inline proc() -> rune {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return 0
     }
 
@@ -373,7 +392,7 @@ get_char_pressed_raw :: #force_inline proc() -> rune {
 // =============================================================================
 
 is_gamepad_button_pressed :: #force_inline proc(button: Gamepad_Button, gamepad: Gamepad = 0) -> bool {
-    if terminal_is_open() || !rl.IsGamepadAvailable(gamepad) {
+    if input_is_blocked() || !rl.IsGamepadAvailable(gamepad) {
         return false
     }
 
@@ -385,7 +404,7 @@ is_gamepad_button_pressed_raw :: #force_inline proc(button: Gamepad_Button, game
 }
 
 is_gamepad_button_down :: #force_inline proc(button: Gamepad_Button, gamepad: Gamepad = 0) -> bool {
-    if terminal_is_open() || !rl.IsGamepadAvailable(gamepad) {
+    if input_is_blocked() || !rl.IsGamepadAvailable(gamepad) {
         return false
     }
 
@@ -397,7 +416,7 @@ is_gamepad_button_down_raw :: #force_inline proc(button: Gamepad_Button, gamepad
 }
 
 is_gamepad_button_released :: #force_inline proc(button: Gamepad_Button, gamepad: Gamepad = 0) -> bool {
-    if terminal_is_open() || !rl.IsGamepadAvailable(gamepad) {
+    if input_is_blocked() || !rl.IsGamepadAvailable(gamepad) {
         return false
     }
 
@@ -409,7 +428,7 @@ is_gamepad_button_released_raw :: #force_inline proc(button: Gamepad_Button, gam
 }
 
 get_gamepad_axis :: #force_inline proc(axis: Gamepad_Axis, deadzone: f32 = 0.15, gamepad: Gamepad = 0) -> f32 {
-    if terminal_is_open() || !rl.IsGamepadAvailable(gamepad) {
+    if input_is_blocked() || !rl.IsGamepadAvailable(gamepad) {
         return 0.0
     }
 
@@ -513,7 +532,7 @@ is_action_released :: #force_inline proc(name: string) -> bool {
 }
 
 get_action_axis :: #force_inline proc(axis_name: string) -> f32 {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return 0.0
     }
 
@@ -555,7 +574,7 @@ get_action_axis :: #force_inline proc(axis_name: string) -> f32 {
 
 @(private = "file")
 check_action_state :: #force_inline proc(name: string, $mode: Action_Query_Mode) -> bool {
-    if terminal_is_open() {
+    if input_is_blocked() {
         return false
     }
 
@@ -653,6 +672,9 @@ get_or_create_axis_binding :: proc(name: string, deadzone: f32 = 0.15) -> ^Axis_
 @(private = "file")
 on_terminal_toggled :: proc(arguments: []Event_Value, user_data: rawptr) {
     terminal_open := event_argument_bool(arguments, 0, false)
+    if !terminal_open {
+        _input_manager.terminal_closed_frame = _input_manager.frame
+    }
     input_set_terminal_cursor_override(terminal_open)
 }
 
