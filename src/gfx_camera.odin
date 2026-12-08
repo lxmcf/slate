@@ -404,7 +404,7 @@ update_orbital_camera :: proc(camera: ^Camera) {
     }
 
     if is_mouse_button_down(.RIGHT) || is_mouse_locked() {
-        apply_camera_mouse_look(camera, yaw_sign = -1.0, pitch_sign = 1.0)
+        apply_camera_mouse_look(camera, yaw_sign = 1.0, pitch_sign = -1.0)
     }
 
     forward := spherical_camera_forward(camera)
