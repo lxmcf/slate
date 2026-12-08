@@ -249,6 +249,14 @@ shader_set_integer :: proc(handle: Shader_Handle, uniform_name: string, value: i
     }
 }
 
+shader_set_texture :: proc(handle: Shader_Handle, uniform_name: string, texture_handle: Texture_Handle) {
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        if raylib_texture, texture_found := texture_get_raylib_texture(texture_handle); texture_found {
+            rl.SetShaderValueTexture(raylib_shader, location, raylib_texture)
+        }
+    }
+}
+
 // =============================================================================
 // Scene Lighting & Fog Management
 // =============================================================================

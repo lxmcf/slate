@@ -135,6 +135,20 @@ lua_shader_set_integer :: proc "c" (L: ^lua.State) -> i32 {
     return 0
 }
 
+@(private = "file")
+lua_shader_set_texture :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    shader_handle, shader_valid := lua_opt_shader_handle(L, 1)
+    uniform_name := lua_argument_string(L, 2)
+    texture_handle, texture_valid := lua_opt_texture_handle(L, 3)
+
+    if shader_valid && texture_valid {
+        shader_set_texture(shader_handle, uniform_name, texture_handle)
+    }
+
+    return 0
+}
+
 // =============================================================================
 // Lua Procedures (Environment Lighting & Fog)
 // =============================================================================
@@ -214,6 +228,7 @@ SHADER_HANDLE_METHODS := [?]Lua_Function {
     {"set_vector4", lua_shader_set_vector4},
     {"set_colour", lua_shader_set_colour},
     {"set_integer", lua_shader_set_integer},
+    {"set_texture", lua_shader_set_texture},
     {"update_lighting", lua_shader_update_lighting},
 }
 
@@ -229,6 +244,7 @@ MODULE_SHADER_FUNCTIONS := [?]Lua_Function {
     {"set_vector4", lua_shader_set_vector4},
     {"set_colour", lua_shader_set_colour},
     {"set_integer", lua_shader_set_integer},
+    {"set_texture", lua_shader_set_texture},
     {"set_sun_light", lua_shader_set_sun_light},
     {"set_ambient_light", lua_shader_set_ambient_light},
     {"set_fog_linear", lua_shader_set_fog_linear},

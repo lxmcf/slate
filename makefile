@@ -17,7 +17,7 @@ ifneq ($(MOLD_EXISTS),)
     C_FLAGS += -linker:mold
 endif
 
-.PHONY: sandbox bunnymark
+.PHONY: basic_scene basic_window bunnymark
 
 basic_scene: init
 	$(CC) build examples/basic_scene/ -out:build/basic_scene $(C_FLAGS) $(C_DEFINES) -o:$(OPT)

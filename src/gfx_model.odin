@@ -47,14 +47,15 @@ Applied_Animation_Pose :: struct {
 
 @(private)
 Model_Asset :: struct {
-    model:             rl.Model,
-    animations:        []rl.ModelAnimation,
-    animation_count:   int,
-    animation_map:     map[string]int,
-    animation_fps:     f32,
-    bounds:            Bounding_Box,
-    override_textures: [dynamic]rl.Texture2D,
-    applied_pose:      Applied_Animation_Pose,
+    model:              rl.Model,
+    animations:         []rl.ModelAnimation,
+    animation_count:    int,
+    animation_map:      map[string]int,
+    animation_fps:      f32,
+    bounds:             Bounding_Box,
+    override_textures:  [dynamic]rl.Texture2D,
+    shared_texture_ids: [dynamic]u32,
+    applied_pose:       Applied_Animation_Pose,
 }
 
 Model_Handle :: Handle(Model_Asset)
@@ -162,7 +163,21 @@ model_destroy :: proc(model_asset: ^Model_Asset) {
                     material.shader.id = default_shader_id
                     material.shader.locs = nil
                 }
+
+                if material.maps != nil && len(model_asset.shared_texture_ids) > 0 {
+                    for map_index in 0 ..< rl.MAX_MATERIAL_MAPS {
+                        assigned_id := material.maps[map_index].texture.id
+                        if assigned_id > 0 && slice.contains(model_asset.shared_texture_ids[:], assigned_id) {
+                            material.maps[map_index].texture = {}
+                        }
+                    }
+                }
             }
+        }
+
+        if model_asset.shared_texture_ids != nil {
+            delete(model_asset.shared_texture_ids)
+            model_asset.shared_texture_ids = nil
         }
 
         rl.UnloadModel(model_asset.model)
@@ -381,13 +396,40 @@ model_set_material_colour :: proc(handle: Model_Handle, material_index: int, col
     model_asset.model.materials[material_index].maps[rl.MaterialMapIndex(map_type)].color = colour
 }
 
-model_set_material_texture :: proc(handle: Model_Handle, material_index: int, texture_resource_id: string, map_type: Material_Map = .Albedo) -> bool {
+model_set_material_texture_by_handle :: proc(handle: Model_Handle, material_index: int, texture_handle: Texture_Handle, map_type: Material_Map = .Albedo) -> bool {
     model_asset, found := registry_get(&_model_manager.registry, handle)
     if !found || material_index < 0 || material_index >= int(model_asset.model.materialCount) {
         return false
     }
 
+    raylib_texture, texture_found := texture_get_raylib_texture(texture_handle)
+    if !texture_found {
+        return false
+    }
+
+    assign_shared_material_texture(model_asset, material_index, raylib_texture, rl.MaterialMapIndex(map_type))
+    return true
+}
+
+model_set_material_texture_by_resource_id :: proc(handle: Model_Handle, material_index: int, texture_resource_id: string, map_type: Material_Map = .Albedo) -> bool {
+    model_asset, found := registry_get(&_model_manager.registry, handle)
+    if !found || material_index < 0 || material_index >= int(model_asset.model.materialCount) {
+        return false
+    }
+
+    if texture_handle, exists := get_texture_handle(texture_resource_id); exists {
+        if raylib_texture, texture_found := texture_get_raylib_texture(texture_handle); texture_found {
+            assign_shared_material_texture(model_asset, material_index, raylib_texture, rl.MaterialMapIndex(map_type))
+            return true
+        }
+    }
+
     return assign_material_texture_from_vfs(model_asset, material_index, texture_resource_id, rl.MaterialMapIndex(map_type))
+}
+
+model_set_material_texture :: proc {
+    model_set_material_texture_by_handle,
+    model_set_material_texture_by_resource_id,
 }
 
 // =============================================================================
@@ -982,6 +1024,37 @@ model_loader :: proc(files: []VFS_File) {
 // =============================================================================
 
 @(private = "file")
+release_replaced_override_texture :: proc(model_asset: ^Model_Asset, old_texture: rl.Texture2D, new_texture_id: u32) {
+    if old_texture.id == 0 || old_texture.id == new_texture_id {
+        return
+    }
+
+    #reverse for tracked_texture, tracked_index in model_asset.override_textures {
+        if tracked_texture.id == old_texture.id {
+            rl.UnloadTexture(old_texture)
+            unordered_remove(&model_asset.override_textures, tracked_index)
+            return
+        }
+    }
+
+    // If the replaced texture was loaded by rl.LoadModel (not a shared Texture_Handle and not Raylib's default texture), unload it
+    if old_texture.id != rlgl.GetTextureIdDefault() && !slice.contains(model_asset.shared_texture_ids[:], old_texture.id) {
+        rl.UnloadTexture(old_texture)
+    }
+}
+
+@(private = "file")
+assign_shared_material_texture :: proc(model_asset: ^Model_Asset, material_index: int, raylib_texture: rl.Texture2D, map_index: rl.MaterialMapIndex) {
+    old_texture := model_asset.model.materials[material_index].maps[map_index].texture
+    rl.SetMaterialTexture(&model_asset.model.materials[material_index], map_index, raylib_texture)
+    release_replaced_override_texture(model_asset, old_texture, raylib_texture.id)
+
+    if !slice.contains(model_asset.shared_texture_ids[:], raylib_texture.id) {
+        append(&model_asset.shared_texture_ids, raylib_texture.id)
+    }
+}
+
+@(private = "file")
 model_format_supports_animations :: proc(file_path: string) -> bool {
     extension_buffer: [16]u8
     extension := buffer_write_string_lower(&extension_buffer, filepath.ext(file_path))
@@ -1035,15 +1108,7 @@ assign_material_texture_from_vfs :: proc(model_asset: ^Model_Asset, material_ind
     old_texture := model_asset.model.materials[material_index].maps[map_index].texture
     rl.SetMaterialTexture(&model_asset.model.materials[material_index], map_index, texture)
 
-    if old_texture.id > 0 && old_texture.id != texture.id {
-        #reverse for tracked_texture, tracked_index in model_asset.override_textures {
-            if tracked_texture.id == old_texture.id {
-                rl.UnloadTexture(old_texture)
-                unordered_remove(&model_asset.override_textures, tracked_index)
-                break
-            }
-        }
-    }
+    release_replaced_override_texture(model_asset, old_texture, texture.id)
 
     append(&model_asset.override_textures, texture)
     return true
