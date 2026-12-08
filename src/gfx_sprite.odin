@@ -14,8 +14,6 @@ DEFAULT_SPRITE_RESOURCE_ID :: ENGINE_NAMESPACE + ":default_sprite"
 @(private)
 DEFAULT_SPRITE_BYTES :: #load("assets/textures/default_sprite.png")
 
-@(private)
-MAX_MOD_ICON_SIZE :: 256
 
 // =============================================================================
 // Types & Handles
@@ -265,44 +263,6 @@ sprite_clip_is_finished :: proc(handle: Sprite_Handle, clip_name: string, time: 
     _, finished := sprite_evaluate_clip(handle, clip_name, time)
 
     return finished
-}
-
-// =============================================================================
-// Standalone Image Staging
-// =============================================================================
-
-@(private)
-sprite_stage_image_from_bytes :: proc(resource_id: string, raw_bytes: []u8) -> (Sprite_Handle, bool) {
-    options := img.Options{.alpha_add_if_missing}
-    decoded, decode_error := img.load_from_bytes(raw_bytes, options)
-    if decode_error != nil {
-        return _sprite_manager.default_sprite, false
-    }
-    defer img.destroy(decoded)
-
-    if decoded.width > MAX_MOD_ICON_SIZE || decoded.height > MAX_MOD_ICON_SIZE {
-        log.warnf("Icon '%s' is %dx%d (max allowed is %dx%d)", resource_id, decoded.width, decoded.height, MAX_MOD_ICON_SIZE, MAX_MOD_ICON_SIZE)
-
-        return _sprite_manager.default_sprite, false
-    }
-
-    return stage_single_frame_image(resource_id, decoded), true
-}
-
-@(private)
-sprite_stage_image_by_resource_id :: proc(resource_id: string) -> (Sprite_Handle, bool) {
-    raw_bytes, read_success := vfs_read_bytes(resource_id, context.temp_allocator)
-    if !read_success {
-        return _sprite_manager.default_sprite, false
-    }
-
-    return sprite_stage_image_from_bytes(resource_id, raw_bytes)
-}
-
-@(private)
-sprite_stage_image :: proc {
-    sprite_stage_image_by_resource_id,
-    sprite_stage_image_from_bytes,
 }
 
 // =============================================================================

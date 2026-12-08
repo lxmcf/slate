@@ -10,10 +10,6 @@ import lua "vendor:lua/5.5"
 @(private = "file")
 lua_billboard_draw :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
-    handle, is_valid := lua_opt_sprite_handle(L, 1)
-    if !is_valid {
-        return 0
-    }
 
     cursor := lua_cursor(L, 2)
     position := lua_next_vector3(&cursor)
@@ -24,7 +20,28 @@ lua_billboard_draw :: proc "c" (L: ^lua.State) -> i32 {
     tint := lua_next_colour(&cursor, WHITE)
     mode := Billboard_Mode(lua_next_integer(&cursor, int(Billboard_Mode.Spherical)))
 
-    draw_billboard(handle, position, size, frame_index, origin, rotation, tint, mode)
+    if lua.isuserdata(L, 1) {
+        if sprite_handle, is_sprite := script_to_handle(L, 1, SPRITE_METATABLE, Sprite); is_sprite {
+            draw_billboard(sprite_handle, position, size, frame_index, origin, rotation, tint, mode)
+            return 0
+        }
+
+        if texture_handle, is_texture := script_to_handle(L, 1, TEXTURE_METATABLE, Texture); is_texture {
+            draw_billboard(texture_handle, position, size, nil, origin, rotation, tint, mode)
+            return 0
+        }
+
+        return 0
+    }
+
+    if lua.type(L, 1) == .STRING {
+        resource_id := lua_argument_string(L, 1)
+        if sprite_handle, sprite_exists := get_sprite_handle(resource_id); sprite_exists {
+            draw_billboard(sprite_handle, position, size, frame_index, origin, rotation, tint, mode)
+        } else if texture_handle, texture_exists := get_texture_handle(resource_id); texture_exists {
+            draw_billboard(texture_handle, position, size, nil, origin, rotation, tint, mode)
+        }
+    }
 
     return 0
 }

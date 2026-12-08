@@ -160,6 +160,21 @@ set_active_camera :: proc(handle: Camera_Handle) {
 // Direction Vectors
 // =============================================================================
 
+camera_set_up_by_handle :: proc(handle: Camera_Handle, up: Vector3) {
+    if camera, exists := registry_get(&_camera_manager.registry, handle); exists {
+        camera.up = safe_normalise_vector3(up, {0.0, 1.0, 0.0})
+    }
+}
+
+camera_set_up_active :: proc(up: Vector3) {
+    camera_set_up_by_handle(_camera_manager.active_camera, up)
+}
+
+camera_set_up :: proc {
+    camera_set_up_by_handle,
+    camera_set_up_active,
+}
+
 camera_get_position :: proc(handle: Camera_Handle = {}) -> Vector3 {
     if camera, exists := resolve_camera(handle); exists {
         return camera.position
@@ -389,7 +404,7 @@ update_orbital_camera :: proc(camera: ^Camera) {
     }
 
     if is_mouse_button_down(.RIGHT) || is_mouse_locked() {
-        apply_camera_mouse_look(camera, yaw_sign = -1.0, pitch_sign = 1.0)
+        apply_camera_mouse_look(camera, yaw_sign = 1.0, pitch_sign = -1.0)
     }
 
     forward := spherical_camera_forward(camera)

@@ -17,7 +17,7 @@ ifneq ($(MOLD_EXISTS),)
     C_FLAGS += -linker:mold
 endif
 
-.PHONY: sandbox bunnymark
+.PHONY: basic_scene basic_window bunnymark
 
 basic_scene: init
 	$(CC) build examples/basic_scene/ -out:build/basic_scene $(C_FLAGS) $(C_DEFINES) -o:$(OPT)
@@ -35,6 +35,13 @@ bunnymark: init
 	$(CC) build examples/bunnymark/ -out:build/bunnymark $(C_FLAGS) $(C_DEFINES) -o:$(OPT)
 
 	build/bunnymark
+
+cube: init
+	(cd modules/cube && zip -r ../../mods/cube.smod .)
+
+	$(CC) build examples/cube/ -out:build/cube $(C_FLAGS) $(C_DEFINES) -o:$(OPT)
+
+	build/cube
 
 init:
 	rm -rf build/

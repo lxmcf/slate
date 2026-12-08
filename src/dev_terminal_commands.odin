@@ -14,7 +14,7 @@ register_default_commands :: proc() {
     terminal_register_command("alias", command_alias, "Create, inspect, or remove command aliases", "alias <list|set|remove|clear|help> [...]")
     terminal_register_command("terminal", command_terminal, "Inspect and configure the developer terminal", "terminal <info|clear|scale|panel|theme|close|help> [...]")
     terminal_register_command("log", command_log, "Configure terminal logging options", "log <status|colour|timestamp|location|echo|indent|help> [value]")
-    terminal_register_command("window", command_window, "Inspect and configure the application window", "window <info|size|centre|fullscreen|title|fps|resizable|borderless|frameless|topmost|close|help> [...]")
+    terminal_register_command("window", command_window, "Inspect and configure the application window", "window <info|size|centre|fullscreen|title|fps|resizable|borderless|frameless|topmost|vsync|close|help> [...]")
     terminal_register_command("vfs", command_vfs, "Navigate and inspect VFS files, domains, and namespaces", "vfs <stats|namespaces|cd|ls|cat|pwd|entries|find|info|help> [...]")
     terminal_register_command("storage", command_storage, "Inspect and manage persistent save storage", "storage <path|list|cat|exists|delete|help> [...]")
     terminal_register_command("mods", command_mods, "Inspect loaded modules and dependencies", "mods <list|all|info|deps|help> [...]")
@@ -862,6 +862,9 @@ command_window :: proc(arguments: []string) {
     case "topmost":
         toggle_window_flag(arguments[1:], "always-on-top", is_window_always_on_top(), set_window_always_on_top)
 
+    case "vsync":
+        toggle_window_flag(arguments[1:], "vsync", is_window_vsync(), set_window_vsync)
+
     case "close":
         set_window_should_close(true)
 
@@ -897,7 +900,7 @@ print_window_command_usage :: proc() {
     terminal_log("  window fullscreen\tToggle fullscreen mode")
     terminal_log("  window title <text...>\tSet the window title")
     terminal_log("  window fps [target]\tQuery or set target framerate (alias: fps)")
-    terminal_log("  window resizable|borderless|frameless|topmost [on|off]\tToggle or set window flags")
+    terminal_log("  window resizable|borderless|frameless|topmost|vsync [on|off]\tToggle or set window flags")
     terminal_log("  window close\tClose the application (alias: quit, q)")
 }
 
