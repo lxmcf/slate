@@ -17,12 +17,9 @@ main :: proc() {
         init = sample_init,
     }
 
-    window_config := slate.Window_Config {
-        width  = 1280,
-        height = 720,
-        title  = "Slate Demo | Cube",
-        flags  = {.Resizable, .VSync},
-    }
+    window_config := slate.DEFAULT_WINDOW_CONFIG
+    window_config.title = "Slate Demo | Cube"
+    window_config.flags = {.High_DPI, .MSAA_4x}
 
     slate.run(callbacks, window_config)
 }

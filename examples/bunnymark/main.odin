@@ -45,7 +45,7 @@ main :: proc() {
     window_config.flags = {.High_DPI}
     window_config.width = 800
     window_config.height = 450
-    window_config.title = "Bunnymark"
+    window_config.title = "Slate Demo | Bunnymark"
     window_config.target_fps = 0
 
     slate.atlas_set_filter(.Point)
