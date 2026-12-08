@@ -2,7 +2,6 @@ package slate
 
 import arc "core:archive"
 import "core:encoding/json"
-import "core:path/filepath"
 import "core:slice"
 import "core:strconv"
 import "core:strings"
@@ -210,15 +209,19 @@ modules_shutdown :: proc() {
 
 @(private = "file")
 index_modules :: proc() -> (success: bool) {
+    when ODIN_OS == .JS {
+        // Mods are not scanned on the web; content is mounted from a preloaded archive
+        return false
+    } else {
     when ODIN_OS == .Windows {
         GLOB_PATTERN :: MODULE_DIRECTORY + "\\" + MODULE_PATTERN
     } else {
         GLOB_PATTERN :: MODULE_DIRECTORY + "/" + MODULE_PATTERN
     }
 
-    matches, matches_error := filepath.glob(GLOB_PATTERN)
-    if matches_error != nil {
-        log.error("Failed to search for modules:", matches_error)
+    matches, glob_ok := platform_glob(GLOB_PATTERN)
+    if !glob_ok {
+        log.info("No module directory found; skipping mods")
         return false
     }
     defer delete(matches)
@@ -340,6 +343,7 @@ index_modules :: proc() -> (success: bool) {
     }
 
     return true
+    }
 }
 
 @(private = "file")

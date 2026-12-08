@@ -9,6 +9,7 @@ import "core:strings"
 import "core:unicode/utf8"
 import "log"
 import rl "vendor:raylib"
+import "vendor:raylib/rlgl"
 
 import tt "libs/truetype"
 
@@ -1078,6 +1079,36 @@ draw_text_impl :: proc(font: ^Font, text: string, position: Vector2, size: f32 =
     }
 }
 
+// Reads raylib's default font texture back into CPU memory. On WebGL
+// (OpenGL ES 2) raylib reads textures back by attaching them to a framebuffer,
+// and the font's grey+alpha format can't be attached, so the read comes back
+// empty and every glyph is invisible. There it is copied into an RGBA render
+// target first, with blending off so the texels come across unchanged.
+@(private = "file")
+read_default_font_image :: proc(texture: rl.Texture2D) -> rl.Image {
+    when ODIN_OS == .JS {
+        target := rl.LoadRenderTexture(texture.width, texture.height)
+        defer rl.UnloadRenderTexture(target)
+
+        rl.BeginTextureMode(target)
+        rl.ClearBackground({0, 0, 0, 0})
+        rlgl.DrawRenderBatchActive()
+        rlgl.DisableColorBlend()
+        rl.DrawTexture(texture, 0, 0, rl.WHITE)
+        rlgl.DrawRenderBatchActive()
+        rlgl.EnableColorBlend()
+        rl.EndTextureMode()
+
+        image := rl.LoadImageFromTexture(target.texture)
+        if image.data != nil {
+            rl.ImageFlipVertical(&image) // render targets are stored upside down
+        }
+        return image
+    } else {
+        return rl.LoadImageFromTexture(texture)
+    }
+}
+
 @(private = "file")
 queue_default_font :: proc() {
     raylib_font := rl.GetFontDefault()
@@ -1085,7 +1116,7 @@ queue_default_font :: proc() {
         return
     }
 
-    image := rl.LoadImageFromTexture(raylib_font.texture)
+    image := read_default_font_image(raylib_font.texture)
     if image.data == nil {
         log.error("Failed to extract default Raylib font image")
         return

@@ -1,6 +1,5 @@
 package slate
 
-import "core:os"
 import "log"
 import rl "vendor:raylib"
 
@@ -81,7 +80,7 @@ init_window :: proc(config: Window_Config = DEFAULT_WINDOW_CONFIG) {
     set_window_title(config.title)
 
     icon_image: rl.Image
-    if len(config.icon_path) > 0 && os.exists(config.icon_path) {
+    if len(config.icon_path) > 0 && platform_file_exists(config.icon_path) {
         icon_path_buffer: [512]u8
         icon_cstring_path := buffer_write_cstring(&icon_path_buffer, config.icon_path)
         icon_image = rl.LoadImage(icon_cstring_path)
@@ -95,12 +94,17 @@ init_window :: proc(config: Window_Config = DEFAULT_WINDOW_CONFIG) {
         rl.UnloadImage(icon_image)
     }
 
+    when ODIN_OS == .JS {
+        // requestAnimationFrame paces frames; raylib's frame limiter would sleep
+        rl.SetTargetFPS(0)
+    } else when true {
     if config.target_fps > 0 {
         rl.SetTargetFPS(i32(config.target_fps))
     } else {
         monitor := rl.GetCurrentMonitor()
         refresh_rate := rl.GetMonitorRefreshRate(monitor)
         rl.SetTargetFPS(refresh_rate > 0 ? refresh_rate : 60)
+    }
     }
 
     _window_manager.previous_width = rl.GetScreenWidth()
@@ -121,8 +125,16 @@ window_should_close :: proc() -> bool {
     _window_manager.delta_time = rl.GetFrameTime()
     _window_manager.current_time = rl.GetTime()
 
-    if rl.WindowShouldClose() || _window_manager.should_close {
-        return true
+    when ODIN_OS == .JS {
+        // The browser owns the frame loop; raylib's web WindowShouldClose() would
+        // try to emscripten_sleep (which needs ASYNCIFY).
+        if _window_manager.should_close {
+            return true
+        }
+    } else {
+        if rl.WindowShouldClose() || _window_manager.should_close {
+            return true
+        }
     }
 
     current_width := rl.GetScreenWidth()
@@ -340,7 +352,9 @@ get_window_content_scale :: proc() -> Vector2 {
 // =============================================================================
 
 set_target_fps :: #force_inline proc(#any_int frames_per_second: int) {
-    rl.SetTargetFPS(i32(frames_per_second))
+    when ODIN_OS != .JS {
+        rl.SetTargetFPS(i32(frames_per_second))
+    }
 }
 
 get_fps :: #force_inline proc() -> int {

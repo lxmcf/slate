@@ -227,11 +227,19 @@ engine_load_content :: proc() {
 // Execution Entry Point
 // =============================================================================
 
-run :: proc(callbacks: Callbacks = DEFAULT_CALLBACKS, window_config: Window_Config = DEFAULT_WINDOW_CONFIG) {
+// The loop is split into start / frame / stop so platforms that cannot block
+// (the web, where the browser owns the frame loop) can drive it themselves.
+
+@(private = "file")
+_run_state: struct {
+    fixed_accumulator: f32,
+    is_running:        bool,
+}
+
+engine_start :: proc(callbacks: Callbacks = DEFAULT_CALLBACKS, window_config: Window_Config = DEFAULT_WINDOW_CONFIG) -> bool {
     if !engine_init(window_config) {
-        return
+        return false
     }
-    defer engine_shutdown()
 
     subsystems_register()
     if callbacks.register != nil {
@@ -246,44 +254,69 @@ run :: proc(callbacks: Callbacks = DEFAULT_CALLBACKS, window_config: Window_Conf
         callbacks.init()
     }
 
-    fixed_accumulator: f32
+    _run_state.fixed_accumulator = 0
+    _run_state.is_running = true
+    return true
+}
 
-    for !window_should_close() {
-        delta_time := min(get_delta_time(), 0.25)
-        fixed_accumulator += delta_time
-
-        subsystems_pre_step(delta_time)
-        events_emit_pre_step(delta_time)
-
-        sub_steps := 0
-        for fixed_accumulator >= FIXED_DELTA_TIME && sub_steps < MAXIMUM_SUB_STEPS {
-            subsystems_fixed_step(FIXED_DELTA_TIME)
-            events_emit_fixed_step(FIXED_DELTA_TIME)
-
-            fixed_accumulator -= FIXED_DELTA_TIME
-            sub_steps += 1
-        }
-
-        if sub_steps >= MAXIMUM_SUB_STEPS && fixed_accumulator >= FIXED_DELTA_TIME {
-            fixed_accumulator = 0
-        }
-
-        subsystems_step(delta_time)
-        events_emit_step(delta_time)
-
-        events_emit_post_step(delta_time)
-        subsystems_post_step(delta_time)
-
-        alpha := clamp(fixed_accumulator / FIXED_DELTA_TIME, 0.0, 1.0)
-
-        window_begin()
-
-        events_emit_draw(delta_time, alpha)
-        subsystems_draw(delta_time, alpha)
-
-        events_emit_draw_gui()
-        subsystems_draw_gui()
-
-        window_end()
+// Runs one frame. Returns false once the window wants to close.
+engine_frame :: proc() -> bool {
+    if !_run_state.is_running || window_should_close() {
+        return false
     }
+
+    delta_time := min(get_delta_time(), 0.25)
+    _run_state.fixed_accumulator += delta_time
+
+    subsystems_pre_step(delta_time)
+    events_emit_pre_step(delta_time)
+
+    sub_steps := 0
+    for _run_state.fixed_accumulator >= FIXED_DELTA_TIME && sub_steps < MAXIMUM_SUB_STEPS {
+        subsystems_fixed_step(FIXED_DELTA_TIME)
+        events_emit_fixed_step(FIXED_DELTA_TIME)
+
+        _run_state.fixed_accumulator -= FIXED_DELTA_TIME
+        sub_steps += 1
+    }
+
+    if sub_steps >= MAXIMUM_SUB_STEPS && _run_state.fixed_accumulator >= FIXED_DELTA_TIME {
+        _run_state.fixed_accumulator = 0
+    }
+
+    subsystems_step(delta_time)
+    events_emit_step(delta_time)
+
+    events_emit_post_step(delta_time)
+    subsystems_post_step(delta_time)
+
+    alpha := clamp(_run_state.fixed_accumulator / FIXED_DELTA_TIME, 0.0, 1.0)
+
+    window_begin()
+
+    events_emit_draw(delta_time, alpha)
+    subsystems_draw(delta_time, alpha)
+
+    events_emit_draw_gui()
+    subsystems_draw_gui()
+
+    window_end()
+    return true
+}
+
+engine_stop :: proc() {
+    if !_run_state.is_running {
+        return
+    }
+    _run_state.is_running = false
+    engine_shutdown()
+}
+
+run :: proc(callbacks: Callbacks = DEFAULT_CALLBACKS, window_config: Window_Config = DEFAULT_WINDOW_CONFIG) {
+    if !engine_start(callbacks, window_config) {
+        return
+    }
+    defer engine_stop()
+
+    for engine_frame() {}
 }

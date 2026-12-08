@@ -2,7 +2,7 @@ package slate
 
 import "core:encoding/json"
 import "core:math"
-import "core:path/filepath"
+import "core:path/slashpath"
 import "core:slice"
 import "core:strconv"
 import "core:strings"
@@ -984,7 +984,7 @@ model_loader :: proc(files: []VFS_File) {
 @(private = "file")
 model_format_supports_animations :: proc(file_path: string) -> bool {
     extension_buffer: [16]u8
-    extension := buffer_write_string_lower(&extension_buffer, filepath.ext(file_path))
+    extension := buffer_write_string_lower(&extension_buffer, slashpath.ext(file_path))
 
     switch extension {
     case ".glb", ".gltf", ".iqm", ".m3d":
@@ -1014,7 +1014,7 @@ assign_material_texture_from_vfs :: proc(model_asset: ^Model_Asset, material_ind
     }
 
     extension_buffer: [16]u8
-    extension_cstring := buffer_write_cstring_lower(&extension_buffer, filepath.ext(texture_resource_id))
+    extension_cstring := buffer_write_cstring_lower(&extension_buffer, slashpath.ext(texture_resource_id))
     if len(string(extension_cstring)) == 0 {
         extension_cstring = ".png"
     }

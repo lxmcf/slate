@@ -12,11 +12,20 @@ import rl "vendor:raylib"
 // Constants & Embedded Assets
 // =============================================================================
 
-@(private = "file")
-DEFAULT_LIGHTING_SHADER :: #load("assets/shaders/lighting.glsl", string)
+// Web builds run on WebGL1 (GLES2), which only accepts GLSL ES 1.00.
+when ODIN_OS == .JS {
+    @(private = "file")
+    DEFAULT_LIGHTING_SHADER :: #load("assets/shaders/lighting_es.glsl", string)
 
-@(private = "file")
-DEFAULT_BILLBOARD_UNLIT_SHADER :: #load("assets/shaders/billboard_unlit.glsl", string)
+    @(private = "file")
+    DEFAULT_BILLBOARD_UNLIT_SHADER :: #load("assets/shaders/billboard_unlit_es.glsl", string)
+} else {
+    @(private = "file")
+    DEFAULT_LIGHTING_SHADER :: #load("assets/shaders/lighting.glsl", string)
+
+    @(private = "file")
+    DEFAULT_BILLBOARD_UNLIT_SHADER :: #load("assets/shaders/billboard_unlit.glsl", string)
+}
 
 DEFAULT_LIGHTING_SHADER_RESOURCE_ID :: ENGINE_NAMESPACE + ":lighting"
 DEFAULT_BILLBOARD_UNLIT_SHADER_RESOURCE_ID :: ENGINE_NAMESPACE + ":billboard_unlit"
@@ -591,5 +600,40 @@ remap_shader_attributes :: proc(shader: ^rl.Shader, is_lighting: bool) {
         shader.locs[rl.ShaderLocationIndex.VECTOR_VIEW] = rl.GetShaderLocation(shader^, "viewPos")
         shader.locs[rl.ShaderLocationIndex.MATRIX_MODEL] = rl.GetShaderLocationAttrib(shader^, "matModel")
         shader.locs[rl.ShaderLocationIndex.MATRIX_NORMAL] = rl.GetShaderLocation(shader^, "matNormal")
+    }
+}
+
+// =============================================================================
+// Runtime Shader Registration & Canvas Samplers
+// =============================================================================
+
+// Compiles and registers a combined ('#shader vertex' / '#shader fragment')
+// GLSL source at runtime. Useful for picking per-platform GLSL variants.
+register_shader_source :: proc(resource_id: string, source: string, is_lighting: bool = false) -> (handle: Shader_Handle, success: bool) #optional_ok {
+    raylib_shader, compile_success := compile_combined_shader(source, is_lighting = is_lighting)
+    if !compile_success {
+        log.errorf("Failed to compile runtime shader '%s'", resource_id)
+        return {}, false
+    }
+
+    shader_asset := Shader_Asset {
+        shader            = raylib_shader,
+        uniform_locations = make(map[string]i32),
+        is_lighting       = is_lighting,
+    }
+
+    shader_hash := register_resource_id(resource_id)
+    return registry_register(&_shader_manager.registry, shader_hash, shader_asset), true
+}
+
+// Binds a canvas' colour texture to a sampler uniform. Call after begin_shader.
+shader_set_canvas_texture :: proc(handle: Shader_Handle, uniform_name: string, canvas: Canvas_Handle) {
+    texture, texture_exists := canvas_get_texture(canvas)
+    if !texture_exists {
+        return
+    }
+
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        rl.SetShaderValueTexture(raylib_shader, location, texture)
     }
 }

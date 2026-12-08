@@ -118,6 +118,31 @@ canvas_create :: proc(resource_id: string, virtual_width, virtual_height: int, s
     return registry_register(&_canvas_manager.registry, canvas_hash, canvas)
 }
 
+// Recreates the canvas's render target at a new size (e.g. to follow the window's
+// real resolution). The old contents are discarded.
+canvas_resize :: proc(handle: Canvas_Handle, virtual_width, virtual_height: int) -> bool {
+    if virtual_width <= 0 || virtual_height <= 0 {
+        log.errorf("Invalid canvas dimensions (%dx%d)", virtual_width, virtual_height)
+        return false
+    }
+
+    canvas, exists := registry_get(&_canvas_manager.registry, handle)
+    if !exists {
+        return false
+    }
+    if canvas.virtual_width == virtual_width && canvas.virtual_height == virtual_height {
+        return true
+    }
+
+    canvas_destroy(canvas)
+    canvas.target = rl.LoadRenderTexture(i32(virtual_width), i32(virtual_height))
+    filter_mode: rl.TextureFilter = (canvas.filter == .Point) ? .POINT : .BILINEAR
+    rl.SetTextureFilter(canvas.target.texture, filter_mode)
+    canvas.virtual_width = virtual_width
+    canvas.virtual_height = virtual_height
+    return true
+}
+
 get_canvas_handle :: #force_inline proc(resource_id: string) -> (Canvas_Handle, bool) #optional_ok {
     return registry_get_handle(&_canvas_manager.registry, resource_id)
 }
@@ -341,4 +366,36 @@ calculate_canvas_destination :: proc(canvas: ^Canvas, window_width, window_heigh
     }
 
     return {0.0, 0.0, window_width, window_height}
+}
+
+// =============================================================================
+// Post-Processing Helpers
+// =============================================================================
+
+// Draws a canvas into an explicit destination rectangle (e.g. into another
+// canvas during a post-processing pass) instead of the letterboxed window rect.
+draw_canvas_to_rectangle :: proc(handle: Canvas_Handle, destination: Rectangle, tint: Colour = WHITE) {
+    canvas, exists := registry_get(&_canvas_manager.registry, handle)
+    if !exists {
+        return
+    }
+
+    source_rectangle := Rectangle {
+        x      = 0.0,
+        y      = 0.0,
+        width  = f32(canvas.target.texture.width),
+        height = -f32(canvas.target.texture.height),
+    }
+
+    rl.DrawTexturePro(canvas.target.texture, source_rectangle, destination, {0.0, 0.0}, 0.0, tint)
+}
+
+@(private)
+canvas_get_texture :: proc(handle: Canvas_Handle) -> (texture: rl.Texture2D, exists: bool) {
+    canvas, found := registry_get(&_canvas_manager.registry, handle)
+    if !found {
+        return {}, false
+    }
+
+    return canvas.target.texture, true
 }
