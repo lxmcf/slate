@@ -36,6 +36,13 @@ bunnymark: init
 
 	build/bunnymark
 
+cube: init
+	(cd modules/cube && zip -r ../../mods/cube.smod .)
+
+	$(CC) build examples/cube/ -out:build/cube $(C_FLAGS) $(C_DEFINES) -o:$(OPT)
+
+	build/cube
+
 init:
 	rm -rf build/
 	rm -f mods/*.smod
