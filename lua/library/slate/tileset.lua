@@ -62,6 +62,10 @@ function Tileset_Handle:coordinate_to_index(column, row) end
 ---@return integer column, integer row
 function Tileset_Handle:index_to_coordinate(tile_index) end
 
+---Unregisters this tileset from the tileset registry.
+---@return boolean removed
+function Tileset_Handle:unregister() end
+
 -- =============================================================================
 -- Slate Tileset Subsystem
 -- =============================================================================
@@ -79,6 +83,11 @@ function slate.tileset.get(resource_identifier) end
 ---@param tileset slate.Tileset_Handle | string
 ---@return boolean is_valid
 function slate.tileset.is_valid(tileset) end
+
+---Unregisters a tileset from the tileset registry.
+---@param tileset slate.Tileset_Handle | string
+---@return boolean removed
+function slate.tileset.unregister(tileset) end
 
 ---Draws a tile from a tileset using its linear index.
 ---@param tileset slate.Tileset_Handle | string

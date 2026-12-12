@@ -328,6 +328,21 @@ lua_model_get_animation_duration :: proc "c" (L: ^lua.State) -> i32 {
     return lua_return_float(L, model_get_animation_duration(handle, animation_index, fps))
 }
 
+@(private = "file")
+lua_model_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, MODEL_METATABLE, Model_Asset)
+        return lua_return_boolean(L, valid && unregister_model(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_model(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Lua Procedures — Drawing & Stateless Animation
 // =============================================================================
@@ -785,6 +800,7 @@ MODEL_ANIMATOR_HANDLE_METHODS := [?]Lua_Function {
     {"get_frame", lua_model_animator_get_frame},
     {"get_animation", lua_model_animator_get_animation},
     {"is_finished", lua_model_animator_is_finished},
+    {"unregister", lua_model_unregister},
 }
 
 @(private = "file")
@@ -817,6 +833,7 @@ MODULE_MODEL_FUNCTIONS := [?]Lua_Function {
     {"evaluate_animation", lua_model_evaluate_animation},
     {"apply_animation", lua_model_apply_animation},
     {"apply_animation_blend", lua_model_apply_animation_blend},
+    {"unregister", lua_model_unregister},
 }
 
 @(private = "file")

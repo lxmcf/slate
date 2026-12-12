@@ -40,6 +40,10 @@ function Canvas_Handle:get_mouse_virtual() end
 ---@return integer virtual_width, integer virtual_height
 function Canvas_Handle:get_dimensions() end
 
+---Unregisters and unloads this canvas from the canvas registry.
+---@return boolean removed
+function Canvas_Handle:unregister() end
+
 -- =============================================================================
 -- Slate Canvas Subsystem
 -- =============================================================================
@@ -66,6 +70,11 @@ function slate.canvas.get(identifier) end
 ---@param canvas? slate.Canvas_Handle | string
 ---@return boolean is_valid
 function slate.canvas.is_valid(canvas) end
+
+---Unregisters and unloads a canvas from the canvas registry.
+---@param canvas slate.Canvas_Handle | string
+---@return boolean removed
+function slate.canvas.unregister(canvas) end
 
 ---Begins drawing operations onto the canvas.
 ---@param canvas slate.Canvas_Handle | string

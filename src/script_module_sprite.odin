@@ -353,6 +353,21 @@ lua_sprite_clip_is_finished :: proc "c" (L: ^lua.State) -> i32 {
     return lua_return_boolean(L, sprite_clip_is_finished(handle, clip_name, time))
 }
 
+@(private = "file")
+lua_sprite_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, SPRITE_METATABLE, Sprite)
+        return lua_return_boolean(L, valid && unregister_sprite(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_sprite(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -377,6 +392,7 @@ SPRITE_HANDLE_METHODS := [?]Lua_Function {
     {"has_nslice", lua_sprite_has_nslice},
     {"get_nslice", lua_sprite_get_nslice},
     {"clip_is_finished", lua_sprite_clip_is_finished},
+    {"unregister", lua_sprite_unregister},
 }
 
 @(private = "file")
@@ -401,6 +417,7 @@ MODULE_SPRITE_FUNCTIONS := [?]Lua_Function {
     {"has_nslice", lua_sprite_has_nslice},
     {"get_nslice", lua_sprite_get_nslice},
     {"clip_is_finished", lua_sprite_clip_is_finished},
+    {"unregister", lua_sprite_unregister},
 }
 
 @(private = "file")

@@ -61,6 +61,10 @@ function Shader_Handle:set_texture(uniform_name, texture) end
 ---@param camera? slate.Camera_Handle | string Optional camera handle or identifier (defaults to active camera).
 function Shader_Handle:update_lighting(camera) end
 
+---Unregisters and unloads this shader from the shader registry.
+---@return boolean removed
+function Shader_Handle:unregister() end
+
 -- =============================================================================
 -- Slate Shader Subsystem
 -- =============================================================================
@@ -78,6 +82,11 @@ function slate.shader.get(resource_identifier) end
 ---@param shader slate.Shader_Handle | string
 ---@return boolean is_valid
 function slate.shader.is_valid(shader) end
+
+---Unregisters and unloads a shader from the shader registry.
+---@param shader slate.Shader_Handle | string
+---@return boolean removed
+function slate.shader.unregister(shader) end
 
 ---Begins custom shader drawing pass.
 ---@param shader slate.Shader_Handle | string

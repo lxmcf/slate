@@ -114,6 +114,10 @@ function View_Handle:get_mouse_world() end
 ---@return number bounds_x, number bounds_y, number bounds_width, number bounds_height
 function View_Handle:get_viewport_bounds() end
 
+---Unregisters this view from the view registry.
+---@return boolean removed
+function View_Handle:unregister() end
+
 -- =============================================================================
 -- Slate View Subsystem
 -- =============================================================================
@@ -147,6 +151,11 @@ function slate.view.set_active(view) end
 ---@param view? slate.View_Handle | string
 ---@return boolean is_valid
 function slate.view.is_valid(view) end
+
+---Unregisters a view from the view registry.
+---@param view slate.View_Handle | string
+---@return boolean removed
+function slate.view.unregister(view) end
 
 ---Begins two-dimensional rendering with a specified or active view.
 ---@param view? slate.View_Handle | string

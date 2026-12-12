@@ -274,6 +274,33 @@ audio_group_loader :: proc(files: []VFS_File) {
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_audio_group_by_handle :: proc(handle: Audio_Group_Handle) -> bool {
+    removed := registry_remove(&_audio_group_manager.registry, handle)
+    if removed {
+        recompute_all_audio_groups()
+    }
+
+    return removed
+}
+
+unregister_audio_group_by_resource_id :: proc(resource_id: string) -> bool {
+    removed := registry_remove(&_audio_group_manager.registry, resource_hash(resource_id))
+    if removed {
+        recompute_all_audio_groups()
+    }
+
+    return removed
+}
+
+unregister_audio_group :: proc {
+    unregister_audio_group_by_handle,
+    unregister_audio_group_by_resource_id,
+}
+
+// =============================================================================
 // Private Implementation Helpers
 // =============================================================================
 

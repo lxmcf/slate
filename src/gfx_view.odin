@@ -6,6 +6,8 @@ import "core:strings"
 
 import rl "vendor:raylib"
 
+import "log"
+
 // =============================================================================
 // Types & Handles
 // =============================================================================
@@ -319,6 +321,52 @@ view_add_trauma :: proc {
 view_shake :: proc {
     view_add_trauma_by_handle,
     view_add_trauma_active,
+}
+
+// =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_view_by_handle :: proc(handle: View_Handle) -> bool {
+    if !_view_manager.is_initialised {
+        return false
+    }
+
+    if _view_manager.is_rendering && handle == _view_manager.rendering_view {
+        log.warn("Cannot unregister a view while it is actively rendering")
+        return false
+    }
+
+    main_handle, has_main := registry_get_handle(&_view_manager.registry, resource_hash(ENGINE_NAMESPACE + ":main_view"))
+    if has_main && handle == main_handle {
+        log.warn("Cannot unregister the default main view")
+        return false
+    }
+
+    removed := registry_remove(&_view_manager.registry, handle)
+    if removed && handle == _view_manager.active_view {
+        _view_manager.active_view = has_main ? main_handle : View_Handle{}
+    }
+
+    return removed
+}
+
+unregister_view_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_view_manager.is_initialised {
+        return false
+    }
+
+    handle, exists := get_view_handle(resource_id)
+    if !exists {
+        return false
+    }
+
+    return unregister_view_by_handle(handle)
+}
+
+unregister_view :: proc {
+    unregister_view_by_handle,
+    unregister_view_by_resource_id,
 }
 
 // =============================================================================

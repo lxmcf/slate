@@ -157,6 +157,23 @@ sound_get_base_pitch :: proc(handle: Sound_Handle) -> f32 {
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_sound_by_handle :: proc(handle: Sound_Handle) -> bool {
+    return registry_remove(&_sound_manager.registry, handle)
+}
+
+unregister_sound_by_resource_id :: proc(resource_id: string) -> bool {
+    return registry_remove(&_sound_manager.registry, resource_hash(resource_id))
+}
+
+unregister_sound :: proc {
+    unregister_sound_by_handle,
+    unregister_sound_by_resource_id,
+}
+
+// =============================================================================
 // Public Standard Playback
 // =============================================================================
 

@@ -192,6 +192,46 @@ clear_canvas :: #force_inline proc(colour: Colour = BLANK) {
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_canvas_by_handle :: proc(handle: Canvas_Handle) -> bool {
+    if !_canvas_manager.is_initialised {
+        return false
+    }
+
+    if _canvas_manager.is_rendering && handle == _canvas_manager.active_canvas {
+        log.warn("Cannot unregister a canvas while it is actively rendering")
+        return false
+    }
+
+    removed := registry_remove(&_canvas_manager.registry, handle)
+    if removed && handle == _canvas_manager.active_canvas {
+        _canvas_manager.active_canvas = {}
+    }
+
+    return removed
+}
+
+unregister_canvas_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_canvas_manager.is_initialised {
+        return false
+    }
+
+    handle, exists := get_canvas_handle(resource_id)
+    if !exists {
+        return false
+    }
+
+    return unregister_canvas_by_handle(handle)
+}
+
+unregister_canvas :: proc {
+    unregister_canvas_by_handle,
+    unregister_canvas_by_resource_id,
+}
+
+// =============================================================================
 // Destination Calculations & Drawing
 // =============================================================================
 

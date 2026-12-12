@@ -465,6 +465,41 @@ draw_rich_text :: proc {
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_font_by_handle :: proc(handle: Font_Handle) -> bool {
+    if !_font_manager.is_initialised {
+        return false
+    }
+
+    if handle == _font_manager.default_font {
+        log.warn("Cannot unregister the default font")
+        return false
+    }
+
+    return registry_remove(&_font_manager.registry, handle)
+}
+
+unregister_font_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_font_manager.is_initialised {
+        return false
+    }
+
+    handle, exists := get_font_handle(resource_id)
+    if !exists {
+        return false
+    }
+
+    return unregister_font_by_handle(handle)
+}
+
+unregister_font :: proc {
+    unregister_font_by_handle,
+    unregister_font_by_resource_id,
+}
+
+// =============================================================================
 // Pipeline Asset Loader
 // =============================================================================
 

@@ -176,6 +176,21 @@ lua_canvas_get_dimensions :: proc "c" (L: ^lua.State) -> i32 {
     return 2
 }
 
+@(private = "file")
+lua_canvas_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, CANVAS_METATABLE, Canvas)
+        return lua_return_boolean(L, valid && unregister_canvas(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_canvas(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -189,6 +204,7 @@ CANVAS_HANDLE_METHODS := [?]Lua_Function {
     {"virtual_to_screen", lua_canvas_virtual_to_screen},
     {"get_mouse_virtual", lua_canvas_get_mouse_virtual},
     {"get_dimensions", lua_canvas_get_dimensions},
+    {"unregister", lua_canvas_unregister},
 }
 
 @(private = "file")
@@ -204,6 +220,7 @@ MODULE_CANVAS_FUNCTIONS := [?]Lua_Function {
     {"virtual_to_screen", lua_canvas_virtual_to_screen},
     {"get_mouse_virtual", lua_canvas_get_mouse_virtual},
     {"get_dimensions", lua_canvas_get_dimensions},
+    {"unregister", lua_canvas_unregister},
 }
 
 @(private = "file")

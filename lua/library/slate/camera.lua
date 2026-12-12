@@ -96,6 +96,10 @@ function Camera_Handle:set_trauma_decay(decay) end
 ---@param rotation_z? number Roll in degrees (default is 2.5).
 function Camera_Handle:set_maximum_shake(offset_x, offset_y, offset_z, rotation_x, rotation_y, rotation_z) end
 
+---Unregisters this camera from the camera registry.
+---@return boolean removed
+function Camera_Handle:unregister() end
+
 -- =============================================================================
 -- Slate Camera Subsystem
 -- =============================================================================
@@ -137,6 +141,11 @@ function slate.camera.set_active(camera) end
 ---@param camera? slate.Camera_Handle | string
 ---@return boolean is_valid
 function slate.camera.is_valid(camera) end
+
+---Unregisters a camera from the camera registry.
+---@param camera slate.Camera_Handle | string
+---@return boolean removed
+function slate.camera.unregister(camera) end
 
 ---Begins three-dimensional rendering using the specified or active camera.
 ---@param camera? slate.Camera_Handle | string

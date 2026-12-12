@@ -259,4 +259,19 @@ function slate.audio.get_music_base_volume(resource_identifier) end
 ---@return number base_pitch
 function slate.audio.get_music_base_pitch(resource_identifier) end
 
+---Unregisters and unloads a sound resource from the sound registry.
+---@param resource_identifier string
+---@return boolean removed
+function slate.audio.unregister_sound(resource_identifier) end
+
+---Unregisters and unloads a music resource from the music registry.
+---@param resource_identifier string
+---@return boolean removed
+function slate.audio.unregister_music(resource_identifier) end
+
+---Unregisters an audio group from the audio group registry.
+---@param group_name string
+---@return boolean removed
+function slate.audio.unregister_group(group_name) end
+
 return slate.audio

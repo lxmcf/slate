@@ -214,6 +214,21 @@ lua_shader_update_lighting :: proc "c" (L: ^lua.State) -> i32 {
     return 0
 }
 
+@(private = "file")
+lua_shader_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, SHADER_METATABLE, Shader_Asset)
+        return lua_return_boolean(L, valid && unregister_shader(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_shader(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -230,6 +245,7 @@ SHADER_HANDLE_METHODS := [?]Lua_Function {
     {"set_integer", lua_shader_set_integer},
     {"set_texture", lua_shader_set_texture},
     {"update_lighting", lua_shader_update_lighting},
+    {"unregister", lua_shader_unregister},
 }
 
 @(private = "file")
@@ -251,6 +267,7 @@ MODULE_SHADER_FUNCTIONS := [?]Lua_Function {
     {"set_fog_exponential", lua_shader_set_fog_exponential},
     {"disable_fog", lua_shader_disable_fog},
     {"update_lighting", lua_shader_update_lighting},
+    {"unregister", lua_shader_unregister},
 }
 
 @(private = "file")

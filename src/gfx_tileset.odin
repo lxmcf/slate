@@ -164,6 +164,31 @@ tileset_index_to_coordinate :: proc(handle: Tileset_Handle, tile_index: int) -> 
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_tileset_by_handle :: proc(handle: Tileset_Handle) -> bool {
+    if !_tileset_manager.is_initialised {
+        return false
+    }
+
+    return registry_remove(&_tileset_manager.registry, handle)
+}
+
+unregister_tileset_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_tileset_manager.is_initialised {
+        return false
+    }
+
+    return registry_remove(&_tileset_manager.registry, resource_hash(resource_id))
+}
+
+unregister_tileset :: proc {
+    unregister_tileset_by_handle,
+    unregister_tileset_by_resource_id,
+}
+
+// =============================================================================
 // Public Drawing — Single Tile
 // =============================================================================
 

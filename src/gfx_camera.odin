@@ -3,7 +3,10 @@ package slate
 import "core:math"
 import "core:math/linalg"
 import "core:math/rand"
+
 import rl "vendor:raylib"
+
+import "log"
 
 // =============================================================================
 // Types & Handles
@@ -473,6 +476,52 @@ end_camera :: proc() {
 
     rl.EndMode3D()
     _camera_manager.is_rendering = false
+}
+
+// =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_camera_by_handle :: proc(handle: Camera_Handle) -> bool {
+    if !_camera_manager.is_initialised {
+        return false
+    }
+
+    if _camera_manager.is_rendering {
+        log.warn("Cannot unregister a camera while a 3D camera pass is active")
+        return false
+    }
+
+    main_handle, has_main := registry_get_handle(&_camera_manager.registry, resource_hash(ENGINE_NAMESPACE + ":main_camera"))
+    if has_main && handle == main_handle {
+        log.warn("Cannot unregister the default main camera")
+        return false
+    }
+
+    removed := registry_remove(&_camera_manager.registry, handle)
+    if removed && handle == _camera_manager.active_camera {
+        _camera_manager.active_camera = has_main ? main_handle : Camera_Handle{}
+    }
+
+    return removed
+}
+
+unregister_camera_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_camera_manager.is_initialised {
+        return false
+    }
+
+    handle, exists := get_camera_handle(resource_id)
+    if !exists {
+        return false
+    }
+
+    return unregister_camera_by_handle(handle)
+}
+
+unregister_camera :: proc {
+    unregister_camera_by_handle,
+    unregister_camera_by_resource_id,
 }
 
 // =============================================================================

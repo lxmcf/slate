@@ -552,6 +552,46 @@ compile_combined_shader :: proc(source: string, is_lighting: bool = false) -> (s
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_shader_by_handle :: proc(handle: Shader_Handle) -> bool {
+    if !_shader_manager.is_initialised {
+        return false
+    }
+
+    shader_hash, exists := registry_get_hash_by_handle(&_shader_manager.registry, handle)
+    if !exists {
+        return false
+    }
+
+    if shader_hash == resource_hash(DEFAULT_LIGHTING_SHADER_RESOURCE_ID) || shader_hash == resource_hash(DEFAULT_BILLBOARD_UNLIT_SHADER_RESOURCE_ID) {
+        log.warn("Cannot unregister built-in engine shader")
+        return false
+    }
+
+    return registry_remove(&_shader_manager.registry, handle)
+}
+
+unregister_shader_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_shader_manager.is_initialised {
+        return false
+    }
+
+    handle, exists := get_shader_handle(resource_id)
+    if !exists {
+        return false
+    }
+
+    return unregister_shader_by_handle(handle)
+}
+
+unregister_shader :: proc {
+    unregister_shader_by_handle,
+    unregister_shader_by_resource_id,
+}
+
+// =============================================================================
 // Private Implementation Helpers
 // =============================================================================
 

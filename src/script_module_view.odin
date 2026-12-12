@@ -352,6 +352,21 @@ lua_view_is_dpi_scaling :: proc "c" (L: ^lua.State) -> i32 {
     return lua_return_boolean(L, view_is_dpi_scaling(handle))
 }
 
+@(private = "file")
+lua_view_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, VIEW_METATABLE, View)
+        return lua_return_boolean(L, valid && unregister_view(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_view(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -382,6 +397,7 @@ VIEW_HANDLE_METHODS := [?]Lua_Function {
     {"get_viewport_bounds", lua_view_get_viewport_bounds},
     {"set_dpi_scaling", lua_view_set_dpi_scaling},
     {"is_dpi_scaling", lua_view_is_dpi_scaling},
+    {"unregister", lua_view_unregister},
 }
 
 @(private = "file")
@@ -414,6 +430,7 @@ MODULE_VIEW_FUNCTIONS := [?]Lua_Function {
     {"get_viewport_bounds", lua_view_get_viewport_bounds},
     {"set_dpi_scaling", lua_view_set_dpi_scaling},
     {"is_dpi_scaling", lua_view_is_dpi_scaling},
+    {"unregister", lua_view_unregister},
 }
 
 @(private = "file")

@@ -161,6 +161,21 @@ lua_tileset_index_to_coordinate :: proc "c" (L: ^lua.State) -> i32 {
     return 2
 }
 
+@(private = "file")
+lua_tileset_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, TILESET_METATABLE, Tileset)
+        return lua_return_boolean(L, valid && unregister_tileset(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_tileset(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -176,6 +191,7 @@ TILESET_HANDLE_METHODS := [?]Lua_Function {
     {"is_tile_empty", lua_tileset_is_tile_empty},
     {"coordinate_to_index", lua_tileset_coordinate_to_index},
     {"index_to_coordinate", lua_tileset_index_to_coordinate},
+    {"unregister", lua_tileset_unregister},
 }
 
 @(private = "file")
@@ -190,6 +206,7 @@ MODULE_TILESET_FUNCTIONS := [?]Lua_Function {
     {"is_tile_empty", lua_tileset_is_tile_empty},
     {"coordinate_to_index", lua_tileset_coordinate_to_index},
     {"index_to_coordinate", lua_tileset_index_to_coordinate},
+    {"unregister", lua_tileset_unregister},
 }
 
 @(private = "file")

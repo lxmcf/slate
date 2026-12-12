@@ -197,6 +197,10 @@ function Font_Handle:get_spacing() end
 ---@return boolean has_glyph
 function Font_Handle:has_glyph(character) end
 
+---Unregisters this font from the font registry.
+---@return boolean removed
+function Font_Handle:unregister() end
+
 -- =============================================================================
 -- Slate Font Subsystem
 -- =============================================================================
@@ -218,6 +222,11 @@ function slate.font.get_default() end
 ---@param font slate.Font_Handle | string
 ---@return boolean is_valid
 function slate.font.is_valid(font) end
+
+---Unregisters a font from the font registry.
+---@param font slate.Font_Handle | string
+---@return boolean removed
+function slate.font.unregister(font) end
 
 ---Draws text on screen using the designated or default font with wrapping and alignment.
 ---@overload fun(text: string | number | boolean, position_x: number, position_y: number, size?: number, tint?: slate.Colour, spacing?: number, maximum_width?: number, alignment?: slate.Text_Alignment)

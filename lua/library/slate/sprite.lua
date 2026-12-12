@@ -145,6 +145,10 @@ function Sprite_Handle:get_nslice() end
 ---@return boolean is_finished
 function Sprite_Handle:clip_is_finished(clip_name, time) end
 
+---Unregisters this sprite from the sprite registry.
+---@return boolean removed
+function Sprite_Handle:unregister() end
+
 -- =============================================================================
 -- Slate Sprite Subsystem
 -- =============================================================================
@@ -166,6 +170,11 @@ function slate.sprite.get_default() end
 ---@param sprite slate.Sprite_Handle | string
 ---@return boolean is_valid
 function slate.sprite.is_valid(sprite) end
+
+---Unregisters a sprite from the sprite registry.
+---@param sprite slate.Sprite_Handle | string
+---@return boolean removed
+function slate.sprite.unregister(sprite) end
 
 ---Draws a sprite frame at a two-dimensional position.
 ---@param sprite slate.Sprite_Handle | string

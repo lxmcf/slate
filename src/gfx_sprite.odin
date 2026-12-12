@@ -336,6 +336,41 @@ draw_nslice_clip :: proc {
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_sprite_by_handle :: proc(handle: Sprite_Handle) -> bool {
+    if !_sprite_manager.is_initialised {
+        return false
+    }
+
+    if handle == _sprite_manager.default_sprite {
+        log.warn("Cannot unregister the default sprite")
+        return false
+    }
+
+    return registry_remove(&_sprite_manager.registry, handle)
+}
+
+unregister_sprite_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_sprite_manager.is_initialised {
+        return false
+    }
+
+    handle, exists := get_sprite_handle(resource_id)
+    if !exists {
+        return false
+    }
+
+    return unregister_sprite_by_handle(handle)
+}
+
+unregister_sprite :: proc {
+    unregister_sprite_by_handle,
+    unregister_sprite_by_resource_id,
+}
+
+// =============================================================================
 // Pipeline Asset Loader
 // =============================================================================
 

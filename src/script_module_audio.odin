@@ -418,6 +418,27 @@ lua_audio_get_music_base_pitch :: proc "c" (L: ^lua.State) -> i32 {
     return lua_return_float(L, 1.0)
 }
 
+@(private = "file")
+lua_audio_unregister_sound :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+
+    return lua_return_boolean(L, unregister_sound(lua_argument_string(L, 1)))
+}
+
+@(private = "file")
+lua_audio_unregister_music :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+
+    return lua_return_boolean(L, unregister_music(lua_argument_string(L, 1)))
+}
+
+@(private = "file")
+lua_audio_unregister_group :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+
+    return lua_return_boolean(L, unregister_audio_group(lua_argument_string(L, 1)))
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -477,6 +498,9 @@ MODULE_AUDIO_FUNCTIONS := [?]Lua_Function {
     {"get_sound_base_pitch", lua_audio_get_sound_base_pitch},
     {"get_music_base_volume", lua_audio_get_music_base_volume},
     {"get_music_base_pitch", lua_audio_get_music_base_pitch},
+    {"unregister_sound", lua_audio_unregister_sound},
+    {"unregister_music", lua_audio_unregister_music},
+    {"unregister_group", lua_audio_unregister_group},
 }
 
 @(private = "file")

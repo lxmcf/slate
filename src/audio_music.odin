@@ -136,6 +136,43 @@ music_get_base_pitch :: proc(handle: Music_Handle) -> f32 {
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_music_by_handle :: proc(handle: Music_Handle) -> bool {
+    music_hash, exists := registry_get_hash_by_handle(&_music_manager.registry, handle)
+    if !exists {
+        return false
+    }
+
+    if _music_manager.has_active && _music_manager.active_music.hash == music_hash {
+        _music_manager.has_active = false
+    }
+
+    #reverse for fading_track, index in _music_manager.fading_music {
+        if fading_track.hash == music_hash {
+            ordered_remove(&_music_manager.fading_music, index)
+        }
+    }
+
+    return registry_remove(&_music_manager.registry, handle)
+}
+
+unregister_music_by_resource_id :: proc(resource_id: string) -> bool {
+    handle, exists := get_music_handle(resource_id)
+    if !exists {
+        return false
+    }
+
+    return unregister_music_by_handle(handle)
+}
+
+unregister_music :: proc {
+    unregister_music_by_handle,
+    unregister_music_by_resource_id,
+}
+
+// =============================================================================
 // Public Playback Controls
 // =============================================================================
 

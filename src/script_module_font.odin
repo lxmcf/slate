@@ -599,6 +599,21 @@ lua_font_has_glyph :: proc "c" (L: ^lua.State) -> i32 {
     return lua_return_boolean(L, font_has_glyph(handle, character))
 }
 
+@(private = "file")
+lua_font_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, FONT_METATABLE, Font)
+        return lua_return_boolean(L, valid && unregister_font(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_font(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -624,6 +639,7 @@ FONT_HANDLE_METHODS := [?]Lua_Function {
     {"get_line_height", lua_font_get_line_height},
     {"get_spacing", lua_font_get_spacing},
     {"has_glyph", lua_font_has_glyph},
+    {"unregister", lua_font_unregister},
 }
 
 @(private = "file")
@@ -652,6 +668,7 @@ MODULE_FONT_FUNCTIONS := [?]Lua_Function {
     {"get_line_height", lua_font_get_line_height},
     {"get_spacing", lua_font_get_spacing},
     {"has_glyph", lua_font_has_glyph},
+    {"unregister", lua_font_unregister},
 }
 
 @(private = "file")

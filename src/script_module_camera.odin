@@ -296,6 +296,21 @@ lua_camera_set_maximum_shake :: proc "c" (L: ^lua.State) -> i32 {
     return 0
 }
 
+@(private = "file")
+lua_camera_unregister :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if lua.isuserdata(L, 1) {
+        handle, valid := script_to_handle(L, 1, CAMERA_METATABLE, Camera)
+        return lua_return_boolean(L, valid && unregister_camera(handle))
+    }
+
+    if lua.type(L, 1) == .STRING {
+        return lua_return_boolean(L, unregister_camera(lua_argument_string(L, 1)))
+    }
+
+    return lua_return_boolean(L, false)
+}
+
 // =============================================================================
 // Function Tables & Registration
 // =============================================================================
@@ -320,6 +335,7 @@ CAMERA_HANDLE_METHODS := [?]Lua_Function {
     {"get_mouse_ray", lua_camera_get_mouse_ray},
     {"set_trauma_decay", lua_camera_set_trauma_decay},
     {"set_maximum_shake", lua_camera_set_maximum_shake},
+    {"unregister", lua_camera_unregister},
 }
 
 @(private = "file")
@@ -346,6 +362,7 @@ MODULE_CAMERA_FUNCTIONS := [?]Lua_Function {
     {"get_mouse_ray", lua_camera_get_mouse_ray},
     {"set_trauma_decay", lua_camera_set_trauma_decay},
     {"set_maximum_shake", lua_camera_set_maximum_shake},
+    {"unregister", lua_camera_unregister},
 }
 
 @(private = "file")

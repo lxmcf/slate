@@ -232,6 +232,31 @@ model_create_cylinder :: proc(resource_id: string, radius: f32 = 0.5, height: f3
 }
 
 // =============================================================================
+// Unregistration
+// =============================================================================
+
+unregister_model_by_handle :: proc(handle: Model_Handle) -> bool {
+    if !_model_manager.is_initialised {
+        return false
+    }
+
+    return registry_remove(&_model_manager.registry, handle)
+}
+
+unregister_model_by_resource_id :: proc(resource_id: string) -> bool {
+    if !_model_manager.is_initialised {
+        return false
+    }
+
+    return registry_remove(&_model_manager.registry, resource_hash(resource_id))
+}
+
+unregister_model :: proc {
+    unregister_model_by_handle,
+    unregister_model_by_resource_id,
+}
+
+// =============================================================================
 // Public Handle Retrieval & Inspection
 // =============================================================================
 

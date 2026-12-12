@@ -258,6 +258,10 @@ function Model_Handle:apply_animation(animation, frame) end
 ---@param blend_factor? number Blend progress from 0.0 (A) to 1.0 (B) (default is 0.5).
 function Model_Handle:apply_animation_blend(animation_a, frame_a, animation_b, frame_b, blend_factor) end
 
+---Unregisters and unloads this model from the model registry.
+---@return boolean removed
+function Model_Handle:unregister() end
+
 -- =============================================================================
 -- Slate Model Subsystem
 -- =============================================================================
@@ -275,6 +279,11 @@ function slate.model.get(resource_identifier) end
 ---@param model slate.Model_Handle | string
 ---@return boolean is_valid
 function slate.model.is_valid(model) end
+
+---Unregisters and unloads a model from the model registry.
+---@param model slate.Model_Handle | string
+---@return boolean removed
+function slate.model.unregister(model) end
 
 ---Procedurally creates and registers a cube model asset.
 ---@param resource_identifier string
