@@ -276,6 +276,14 @@ is_window_always_on_top :: #force_inline proc() -> bool {
     return rl.IsWindowState({.WINDOW_TOPMOST})
 }
 
+set_window_vsync :: proc(value: bool) {
+    set_raylib_window_flag(.VSYNC_HINT, value)
+}
+
+is_window_vsync :: proc() -> bool {
+    return rl.IsWindowState({.VSYNC_HINT})
+}
+
 toggle_window_fullscreen :: proc() -> bool {
     rl.ToggleFullscreen()
     return rl.IsWindowFullscreen()

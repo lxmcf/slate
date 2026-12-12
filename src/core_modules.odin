@@ -24,6 +24,9 @@ MANIFEST_FILENAME :: "manifest.json"
 @(private)
 ICON_FILENAME :: "icon.png"
 
+@(private)
+MAX_MOD_ICON_SIZE :: 256
+
 ENGINE_NAMESPACE :: "slate"
 
 // =============================================================================
@@ -71,7 +74,7 @@ Module :: struct {
     loaded:               bool,
     has_invalid_manifest: bool,
     raw_icon_bytes:       []u8,
-    icon:                 Sprite_Handle,
+    icon:                 Texture_Handle,
 }
 
 Module_Dependency_Info :: struct {
@@ -89,7 +92,7 @@ Module_Info :: struct {
     dependencies:      []Module_Dependency_Info,
     soft_dependencies: []Module_Dependency_Info,
     is_loaded:         bool,
-    icon:              Sprite_Handle,
+    icon:              Texture_Handle,
 }
 
 @(private = "file")
@@ -144,7 +147,7 @@ modules_init :: proc() {
         }
 
         if !module.loaded {
-            module.icon = get_default_sprite_handle()
+            module.icon = get_default_texture_handle()
             continue
         }
 
@@ -159,27 +162,27 @@ modules_init :: proc() {
         if len(missing_mounted_dependency) > 0 {
             log.errorf("Module '%s' disabled because dependency '%s' failed to mount", module.id, missing_mounted_dependency)
             module.loaded = false
-            module.icon = get_default_sprite_handle()
+            module.icon = get_default_texture_handle()
             continue
         }
 
         if !vfs_mount_archive(module.archive_path) {
             log.errorf("Failed to mount archive '%s' into VFS", module.archive_path)
             module.loaded = false
-            module.icon = get_default_sprite_handle()
+            module.icon = get_default_texture_handle()
             continue
         }
 
         if len(module.raw_icon_bytes) > 0 {
             icon_resource_id := buffer_format_string(&scratch_buffer, ENGINE_NAMESPACE + ":%s/icon", module.id)
-            if icon_handle, icon_success := sprite_stage_image(icon_resource_id, module.raw_icon_bytes); icon_success {
+            if icon_handle, icon_success := texture_create_icon_from_bytes(icon_resource_id, module.raw_icon_bytes, MAX_MOD_ICON_SIZE); icon_success {
                 module.icon = icon_handle
             } else {
                 log.warnf("Failed to load icon texture for '%s'", module.id)
-                module.icon = get_default_sprite_handle()
+                module.icon = get_default_texture_handle()
             }
         } else {
-            module.icon = get_default_sprite_handle()
+            module.icon = get_default_texture_handle()
         }
 
         lower_id := strings.to_lower(module.id, context.allocator)
@@ -333,7 +336,7 @@ index_modules :: proc() -> (success: bool) {
             semantic             = semantic_version,
             has_invalid_manifest = !parsed_success || !hard_valid,
             raw_icon_bytes       = raw_icon_bytes,
-            icon                 = get_default_sprite_handle(),
+            icon                 = get_default_texture_handle(),
         }
 
         append(&_module_manager.indexed_modules, module)

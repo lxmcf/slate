@@ -684,10 +684,20 @@ font_loader :: proc(files: []VFS_File) {
             continue
         }
 
-        ttf_resource_id := vfs_resolve_relative_id(file, descriptor.file, &scratch_buffer)
-        font_bytes, font_read_success := vfs_read_bytes(ttf_resource_id, context.temp_allocator)
+        if len(descriptor.file) == 0 {
+            log.errorf("Font definition '%s' must specify a 'file'", vfs_file_identifier(file))
+            continue
+        }
+
+        font_resource_id, font_found := vfs_resolve_asset_file_id(file, descriptor.file, &scratch_buffer, .Assets)
+        if !font_found {
+            log.errorf("Font file '%s' not found for '%s'", font_resource_id, vfs_file_identifier(file))
+            continue
+        }
+
+        font_bytes, font_read_success := vfs_read_bytes(font_resource_id, context.temp_allocator)
         if !font_read_success {
-            log.errorf("Failed to load TTF '%s' for descriptor '%s'", ttf_resource_id, vfs_file_identifier(file))
+            log.errorf("Failed to read font file '%s' for descriptor '%s'", font_resource_id, vfs_file_identifier(file))
             continue
         }
 

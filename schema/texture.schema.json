@@ -1,0 +1,55 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "TextureData",
+    "description": "Definition file for a standalone GPU texture asset with configurable filtering, wrapping, and mipmaps.",
+    "type": "object",
+    "required": ["file"],
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "Path or URL to the JSON schema definition file."
+        },
+        "file": {
+            "type": "string",
+            "description": "Relative path or resource identifier to the source image file (e.g. 'wall.png', 'textures/wall.png')."
+        },
+        "name": {
+            "type": "string",
+            "description": "Optional custom resource identifier override for this texture. If omitted, the VFS file path without extension is used."
+        },
+        "filter": {
+            "type": "string",
+            "description": "Texture sampling filter mode applied when scaling or viewing at oblique angles.",
+            "enum": [
+                "point",
+                "nearest",
+                "bilinear",
+                "linear",
+                "trilinear",
+                "anisotropic",
+                "anisotropic_4x",
+                "anisotropic_8x",
+                "anisotropic_16x"
+            ],
+            "default": "point"
+        },
+        "wrap": {
+            "type": "string",
+            "description": "Texture coordinate wrapping behaviour outside the [0, 1] UV range.",
+            "enum": [
+                "clamp",
+                "repeat",
+                "wrap",
+                "mirror_repeat",
+                "mirror_clamp"
+            ],
+            "default": "clamp"
+        },
+        "mipmaps": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether to generate GPU mipmaps for this texture. Automatically enabled when 'filter' is 'trilinear' or an 'anisotropic' mode."
+        }
+    },
+    "additionalProperties": false
+}

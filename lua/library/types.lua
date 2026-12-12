@@ -80,13 +80,13 @@
 ---@field fps number
 ---@field loop boolean
 
----Nine-slice / three-slice border margin metadata for a sprite.
+---Nine-slice / three-slice border margin metadata for a sprite or texture.
 ---@class slate.NSlice_Info
 ---@field left integer
 ---@field top integer
 ---@field right integer
 ---@field bottom integer
----@field layout slate.NSlice_Layout | integer
+---@field layout slate.NSlice_Layout | string | integer
 
 ---Module dependency descriptor containing an identifier and semantic version requirement.
 ---@class slate.Module_Dependency_Info
@@ -104,7 +104,7 @@
 ---@field tags string[] Classification tags associated with this module.
 ---@field dependencies slate.Module_Dependency_Info[] Required hard dependencies.
 ---@field soft_dependencies slate.Module_Dependency_Info[] Optional soft dependencies.
----@field icon slate.Sprite_Handle Handle to the module's loaded icon sprite.
+---@field icon slate.Texture_Handle Handle to the module's loaded icon texture.
 
 -- =============================================================================
 -- Enumerations
@@ -147,6 +147,26 @@ slate.Canvas_Scale_Mode = {
 slate.Canvas_Filter = {
     Point = 0,
     Bilinear = 1,
+}
+
+---Standalone texture sampling filter mode.
+---@enum slate.Texture_Filter
+slate.Texture_Filter = {
+    Point = 0,
+    Bilinear = 1,
+    Trilinear = 2,
+    Anisotropic_4x = 3,
+    Anisotropic_8x = 4,
+    Anisotropic_16x = 5,
+}
+
+---Standalone texture UV wrapping mode.
+---@enum slate.Texture_Wrap
+slate.Texture_Wrap = {
+    Repeat = 0,
+    Clamp = 1,
+    Mirror_Repeat = 2,
+    Mirror_Clamp = 3,
 }
 
 ---Rendering blend mode.
@@ -192,6 +212,24 @@ slate.NSlice_Layout = {
 -- =============================================================================
 -- Aliases
 -- =============================================================================
+
+---Accepted texture filter value (enum, string name, or integer).
+---@alias slate.Texture_Filter_Value
+---| slate.Texture_Filter
+---| "point" | "nearest"
+---| "bilinear" | "linear"
+---| "trilinear"
+---| "anisotropic" | "anisotropic_4x" | "anisotropic_8x" | "anisotropic_16x"
+---| integer
+
+---Accepted texture wrap value (enum, string name, or integer).
+---@alias slate.Texture_Wrap_Value
+---| slate.Texture_Wrap
+---| "repeat" | "wrap"
+---| "clamp"
+---| "mirror_repeat"
+---| "mirror_clamp"
+---| integer
 
 ---Keyboard key identifiers.
 ---@alias slate.Key

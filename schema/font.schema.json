@@ -31,7 +31,7 @@
         "line_height": {
             "type": "number",
             "minimum": 0.0,
-            "description": "Explicit vertical line height override in pixels. If omitted, computed from font font metrics."
+            "description": "Explicit vertical line height override in pixels. If omitted, computed from font metrics."
         },
         "glyphs": {
             "type": "string",

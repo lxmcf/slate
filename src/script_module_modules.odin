@@ -73,8 +73,8 @@ push_module_information_table :: proc(L: ^lua.State, module_information: ^Module
     }
     lua.setfield(L, -2, "soft_dependencies")
 
-    // Module Icon Sprite Handle
-    script_push_handle(L, module_information.icon, SPRITE_METATABLE)
+    // Module Icon Texture Handle
+    script_push_handle(L, module_information.icon, TEXTURE_METATABLE)
     lua.setfield(L, -2, "icon")
 }
 

@@ -1640,6 +1640,7 @@ script_traceback_handler :: proc "c" (L: ^lua.State) -> i32 {
 
 @(private)
 reset_render_scopes :: proc() {
+    texture_batch_end()
     end_view()
     end_camera()
     end_canvas()
