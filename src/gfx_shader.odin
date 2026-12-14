@@ -637,7 +637,7 @@ remap_shader_attributes :: proc(shader: ^rl.Shader, is_lighting: bool) {
 
     if is_lighting {
         shader.locs[rl.ShaderLocationIndex.VECTOR_VIEW] = rl.GetShaderLocation(shader^, "viewPos")
-        shader.locs[rl.ShaderLocationIndex.MATRIX_MODEL] = rl.GetShaderLocationAttrib(shader^, "matModel")
+        shader.locs[rl.ShaderLocationIndex.MATRIX_MODEL] = rl.GetShaderLocation(shader^, "matModel")
         shader.locs[rl.ShaderLocationIndex.MATRIX_NORMAL] = rl.GetShaderLocation(shader^, "matNormal")
     }
 }

@@ -43,6 +43,13 @@ cube: init
 
 	build/cube
 
+block_game: init
+	(cd modules/block_game && zip -r ../../mods/block_game.smod .)
+
+	$(CC) build examples/block_game/ -out:build/block_game $(C_FLAGS) $(C_DEFINES) -o:$(OPT)
+
+	build/block_game
+
 init:
 	rm -rf build/
 	rm -f mods/*.smod

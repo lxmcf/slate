@@ -609,6 +609,29 @@ camera_set_smoothing :: proc(smoothing: f32, handle: Camera_Handle = {}) {
     }
 }
 
+camera_set_fov_by_handle :: proc(handle: Camera_Handle, field_of_view_y: f32) {
+    if camera, exists := registry_get(&_camera_manager.registry, handle); exists {
+        camera.field_of_view_y = clamp(field_of_view_y, 10.0, 160.0)
+    }
+}
+
+camera_set_fov_active :: proc(field_of_view_y: f32) {
+    camera_set_fov_by_handle(_camera_manager.active_camera, field_of_view_y)
+}
+
+camera_set_fov :: proc {
+    camera_set_fov_by_handle,
+    camera_set_fov_active,
+}
+
+camera_get_fov :: proc(handle: Camera_Handle = {}) -> f32 {
+    if camera, exists := resolve_camera(handle); exists {
+        return camera.field_of_view_y
+    }
+
+    return 60.0
+}
+
 // =============================================================================
 // Private Helpers
 // =============================================================================

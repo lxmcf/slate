@@ -20,7 +20,8 @@ void main() {
     fragTexCoord = vertexTexCoord;
     fragColour = vertexColour;
 
-    fragNormal = normalize(mat3(matNormal) * vertexNormal);
+    vec3 transformedNormal = mat3(matNormal) * vertexNormal;
+    fragNormal = length(transformedNormal) > 0.0001 ? normalize(transformedNormal) : vec3(0.0, 1.0, 0.0);
 
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 }
@@ -38,6 +39,7 @@ uniform vec4 ambient;
 uniform vec3 sunDir;
 uniform vec4 sunColour;
 uniform vec3 viewPos;
+uniform float specularStrength = 0.3;
 
 // --- Fog Uniforms ---
 uniform vec4 fogColour;
@@ -56,17 +58,20 @@ void main() {
         discard;
     }
 
-    vec3 normal = normalize(fragNormal);
+    vec3 normal = length(fragNormal) > 0.0001 ? normalize(fragNormal) : vec3(0.0, 1.0, 0.0);
     vec3 lightDir = normalize(-sunDir);
 
     float NdotL = max(dot(normal, lightDir), 0.0);
     vec3 diffuse = sunColour.rgb * NdotL;
 
-    vec3 viewDir = normalize(viewPos - fragPosition);
-    vec3 halfDir = normalize(lightDir + viewDir);
-    float specAngle = max(dot(normal, halfDir), 0.0);
-    float spec = pow(specAngle, 32.0) * (NdotL > 0.0 ? 1.0 : 0.0);
-    vec3 specular = sunColour.rgb * spec * 0.3;
+    vec3 specular = vec3(0.0);
+    if (specularStrength > 0.0 && NdotL > 0.0) {
+        vec3 viewDir = normalize(viewPos - fragPosition);
+        vec3 halfDir = normalize(lightDir + viewDir);
+        float specAngle = max(dot(normal, halfDir), 0.0);
+        float spec = pow(specAngle, 32.0);
+        specular = sunColour.rgb * spec * specularStrength;
+    }
 
     vec3 litColour = (baseColour.rgb * (ambient.rgb + diffuse)) + specular;
 
