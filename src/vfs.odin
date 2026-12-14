@@ -7,9 +7,6 @@ import _ "core:archive/tar"
 import _ "core:archive/zip"
 import "core:fmt"
 import "core:mem"
-import vmem "core:mem/virtual"
-import "core:os"
-import "core:path/filepath"
 import "core:path/slashpath"
 import "core:slice"
 import "core:strings"
@@ -101,7 +98,7 @@ VFS_Raylib_Context :: struct {
 @(private = "file")
 _vfs_manager: struct {
     is_initialised:        bool,
-    arena:                 vmem.Arena,
+    arena:                 Platform_Arena,
     arena_allocator:       mem.Allocator,
     archives:              [dynamic]^arc.Archive,
     records:               [dynamic]VFS_Record,
@@ -126,10 +123,10 @@ vfs_init :: proc(allocator := context.allocator) {
 
     _vfs_manager.allocator = allocator
 
-    if arena_error := vmem.arena_init_growing(&_vfs_manager.arena); arena_error != .None {
-        log.errorf("Failed to initialise arena: %v", arena_error)
+    if !platform_arena_init(&_vfs_manager.arena) {
+        log.error("Failed to initialise arena")
     }
-    _vfs_manager.arena_allocator = vmem.arena_allocator(&_vfs_manager.arena)
+    _vfs_manager.arena_allocator = platform_arena_allocator(&_vfs_manager.arena)
 
     _vfs_manager.archives = make([dynamic]^arc.Archive, allocator)
     _vfs_manager.records = make([dynamic]VFS_Record, allocator)
@@ -176,7 +173,7 @@ vfs_shutdown :: proc() {
     }
     delete(_vfs_manager.registered_namespaces)
 
-    vmem.arena_destroy(&_vfs_manager.arena)
+    platform_arena_destroy(&_vfs_manager.arena)
     _vfs_manager.is_initialised = false
 }
 
@@ -185,7 +182,18 @@ vfs_shutdown :: proc() {
 // =============================================================================
 
 vfs_mount_archive :: proc(archive_path: string) -> bool {
-    loaded_archive, load_error := arc.open(archive_path, allocator = _vfs_manager.allocator)
+    when ODIN_OS == .JS {
+        // No path-based archive access on the web: read the (preloaded) file and open it from memory.
+        // The bytes must outlive the archive, so they are intentionally never freed.
+        archive_bytes, read_ok := web_read_entire_file(archive_path, _vfs_manager.allocator)
+        if !read_ok {
+            log.errorf("Failed to read archive '%s'", archive_path)
+            return false
+        }
+        loaded_archive, load_error := arc.open_from_bytes(archive_bytes, allocator = _vfs_manager.allocator)
+    } else {
+        loaded_archive, load_error := arc.open(archive_path, allocator = _vfs_manager.allocator)
+    }
     if load_error != nil {
         log.errorf("Failed to open archive '%s': %v", archive_path, load_error)
         return false
@@ -217,48 +225,6 @@ vfs_mount_archive :: proc(archive_path: string) -> bool {
         return false
     }
 
-    return true
-}
-
-vfs_mount_directory :: proc(directory_path: string, fallback_namespace: string = "") -> bool {
-    if !os.exists(directory_path) || !os.is_dir(directory_path) {
-        log.errorf("Directory '%s' does not exist or is not a directory", directory_path)
-        return false
-    }
-
-    scan_directory_recursive :: proc(root_folder, current_subfolder, fallback_namespace: string) {
-        current_full_path, join_error := filepath.join({root_folder, current_subfolder}, context.temp_allocator)
-        if join_error != nil {
-            return
-        }
-
-        directory_handle, open_error := os.open(current_full_path)
-        if open_error != nil {
-            return
-        }
-        defer os.close(directory_handle)
-
-        entries, read_error := os.read_dir(directory_handle, -1, context.temp_allocator)
-        if read_error != nil {
-            return
-        }
-
-        for entry in entries {
-            relative_entry_path := len(current_subfolder) > 0 ? fmt.tprintf("%s/%s", current_subfolder, entry.name) : entry.name
-
-            if entry.type == .Directory {
-                scan_directory_recursive(root_folder, relative_entry_path, fallback_namespace)
-            } else {
-                full_disk_path, disk_join_error := filepath.join({root_folder, relative_entry_path}, context.temp_allocator)
-                if disk_join_error == nil {
-                    vfs_index_disk_file(full_disk_path, relative_entry_path, int(entry.size), fallback_namespace)
-                }
-            }
-        }
-    }
-
-    scan_directory_recursive(directory_path, "", fallback_namespace)
-    log.infof("Mounted loose directory '%s'", directory_path)
     return true
 }
 
@@ -326,7 +292,7 @@ vfs_parse_virtual_path :: proc(raw_path: string, path_buffer: ^[MAX_VFS_PATH_LEN
         return {}, false
     }
 
-    extension := filepath.ext(item_path)
+    extension := slashpath.ext(item_path)
     name := len(extension) > 0 ? item_path[:len(item_path) - len(extension)] : item_path
 
     return Parsed_Virtual_Path{domain = domain, category = category, namespace = namespace, name = name, item_path = item_path, extension = extension}, true
@@ -411,7 +377,7 @@ vfs_register_record :: proc(domain: VFS_Domain, category, namespace, name, item_
     vfs_register_namespace(namespace)
 }
 
-@(private = "file")
+@(private)
 vfs_index_disk_file :: proc(full_disk_path, relative_path: string, file_size: int, fallback_namespace: string) {
     path_buffer: [MAX_VFS_PATH_LENGTH]u8
     namespace_buffer: [MAX_VFS_PATH_LENGTH]u8
@@ -493,7 +459,7 @@ vfs_lookup_file :: proc(resource_id: string) -> (VFS_File, bool) {
             }
         }
 
-        extension := filepath.ext(item_path)
+        extension := slashpath.ext(item_path)
         name := len(extension) > 0 ? item_path[:len(item_path) - len(extension)] : item_path
         stripped_hash := resource_hash(namespace, name)
 
@@ -677,7 +643,7 @@ vfs_file_domain :: #force_inline proc(file: VFS_File) -> VFS_Domain {
 
 vfs_file_filename :: proc(file: VFS_File, allocator := context.temp_allocator) -> string {
     record := &_vfs_manager.records[file]
-    return strings.concatenate({filepath.base(record.name), record.extension}, allocator)
+    return strings.concatenate({slashpath.base(record.name), record.extension}, allocator)
 }
 
 vfs_file_identifier :: proc(file: VFS_File, allocator := context.temp_allocator) -> string {
@@ -708,9 +674,9 @@ vfs_file_read_bytes :: proc(file: VFS_File, allocator := context.temp_allocator)
 
     // Read directly from disk if mounted via directory
     if record.is_disk_file {
-        disk_bytes, read_error := os.read_entire_file(record.disk_path, allocator)
-        if read_error != nil {
-            log.errorf("Failed to read loose file '%s': %v", record.disk_path, read_error)
+        disk_bytes, read_ok := platform_read_entire_file(record.disk_path, allocator)
+        if !read_ok {
+            log.errorf("Failed to read loose file '%s'", record.disk_path)
             return nil, false
         }
         return disk_bytes, true
@@ -982,7 +948,7 @@ vfs_raylib_read_source_bytes :: proc(raw_path: string) -> (bytes: []u8, owns_byt
 
     when VFS_ALLOW_HOST_FALLBACK {
         if _vfs_manager.raylib_context_depth == 0 {
-            if disk_bytes, disk_error := os.read_entire_file(raw_path, context.allocator); disk_error == nil {
+            if disk_bytes, disk_ok := platform_read_entire_file(raw_path, context.allocator); disk_ok {
                 return disk_bytes, true, true
             }
         }
@@ -1084,7 +1050,7 @@ vfs_query_category_multiple :: proc(domain: VFS_Domain, category: string, file_p
 
     for file in bucket {
         record := &_vfs_manager.records[file]
-        base_name := filepath.base(record.name)
+        base_name := slashpath.base(record.name)
         total_length := len(base_name) + len(record.extension)
 
         filename: string
@@ -1140,7 +1106,7 @@ vfs_lookup_file_in_domain :: proc(resource_id: string, domain: VFS_Domain) -> (V
             return file, true
         }
 
-        extension := filepath.ext(item_path)
+        extension := slashpath.ext(item_path)
         name := len(extension) > 0 ? item_path[:len(item_path) - len(extension)] : item_path
         return lookup_fallback_vfs_file(domain, category_hash, resource_hash(namespace, name))
     }

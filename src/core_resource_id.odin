@@ -2,7 +2,6 @@ package slate
 
 import "core:hash/xxhash"
 import "core:mem"
-import vmem "core:mem/virtual"
 import "core:strings"
 import "log"
 
@@ -20,7 +19,7 @@ Resource_Hash :: distinct u64
 _resource_id_manager: struct {
     is_initialised:        bool,
     resource_ids:          map[Resource_Hash]string,
-    resource_id_arena:     vmem.Arena,
+    resource_id_arena:     Platform_Arena,
     resource_id_allocator: mem.Allocator,
 }
 
@@ -34,11 +33,11 @@ resource_id_init :: proc() {
         return
     }
 
-    if arena_error := vmem.arena_init_growing(&_resource_id_manager.resource_id_arena); arena_error != .None {
-        log.errorf("Resource ID: Failed to initialise arena: %v", arena_error)
+    if !platform_arena_init(&_resource_id_manager.resource_id_arena) {
+        log.error("Resource ID: Failed to initialise arena")
     }
 
-    _resource_id_manager.resource_id_allocator = vmem.arena_allocator(&_resource_id_manager.resource_id_arena)
+    _resource_id_manager.resource_id_allocator = platform_arena_allocator(&_resource_id_manager.resource_id_arena)
     _resource_id_manager.resource_ids = make(map[Resource_Hash]string)
     _resource_id_manager.is_initialised = true
 }
@@ -50,7 +49,7 @@ resource_id_shutdown :: proc() {
     }
 
     delete(_resource_id_manager.resource_ids)
-    vmem.arena_destroy(&_resource_id_manager.resource_id_arena)
+    platform_arena_destroy(&_resource_id_manager.resource_id_arena)
     _resource_id_manager.is_initialised = false
 }
 

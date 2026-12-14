@@ -1,7 +1,7 @@
 package slate
 
 import "core:math"
-import "core:path/filepath"
+import "core:path/slashpath"
 import "log"
 import rl "vendor:raylib"
 
@@ -169,7 +169,7 @@ get_active_audio_listener_3d :: proc() -> (listener_position: Vector3, listener_
 @(private)
 get_audio_file_extension_cstring :: proc(file_path: string) -> cstring {
     extension_buffer: [16]u8
-    extension := buffer_write_string_lower(&extension_buffer, filepath.ext(file_path))
+    extension := buffer_write_string_lower(&extension_buffer, slashpath.ext(file_path))
 
     switch extension {
     case ".wav":

@@ -2,7 +2,6 @@ package slate
 
 import "core:fmt"
 import "core:mem"
-import vmem "core:mem/virtual"
 import "core:strings"
 import "log"
 
@@ -41,7 +40,7 @@ _locale_manager: struct {
     cached_fallback:   ^Locale_Data,
     locales:           map[string]^Locale_Data,
     available_locales: [dynamic]string,
-    arena:             vmem.Arena,
+    arena:             Platform_Arena,
     arena_allocator:   mem.Allocator,
     system_allocator:  mem.Allocator,
     generation:        u64,
@@ -84,11 +83,11 @@ locale_init :: proc(default_locale := DEFAULT_LOCALE, allocator := context.alloc
 
     _locale_manager.system_allocator = allocator
 
-    if allocation_error := vmem.arena_init_growing(&_locale_manager.arena); allocation_error != .None {
-        log.errorf("Failed to initialise localisation memory arena: %v", allocation_error)
+    if !platform_arena_init(&_locale_manager.arena) {
+        log.error("Failed to initialise localisation memory arena")
         return false
     }
-    _locale_manager.arena_allocator = vmem.arena_allocator(&_locale_manager.arena)
+    _locale_manager.arena_allocator = platform_arena_allocator(&_locale_manager.arena)
 
     _locale_manager.locales = make(map[string]^Locale_Data, 16, allocator)
     _locale_manager.available_locales = make([dynamic]string, allocator)
@@ -127,7 +126,7 @@ locale_shutdown :: proc() {
     delete(_locale_manager.active_locale, _locale_manager.system_allocator)
     delete(_locale_manager.fallback_locale, _locale_manager.system_allocator)
 
-    vmem.arena_destroy(&_locale_manager.arena)
+    platform_arena_destroy(&_locale_manager.arena)
     _locale_manager.generation = 0
     _locale_manager.is_initialised = false
 }

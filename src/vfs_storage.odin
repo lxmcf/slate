@@ -1,3 +1,4 @@
+#+build !js
 package slate
 
 import "base:runtime"
