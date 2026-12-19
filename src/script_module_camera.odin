@@ -19,6 +19,33 @@ lua_opt_camera_handle :: #force_inline proc(L: ^lua.State, index: i32) -> (Camer
     return lua_opt_active_handle(L, index, CAMERA_METATABLE, Camera, get_camera_handle, get_active_camera_handle)
 }
 
+@(private = "file")
+lua_argument_camera_mode :: proc(L: ^lua.State, index: i32, default_mode := Camera_Mode.Free) -> Camera_Mode {
+    if lua.type(L, index) == .NUMBER {
+        value := clamp(lua_argument_integer(L, index, int(default_mode)), int(Camera_Mode.Custom), int(Camera_Mode.Orbital))
+        return Camera_Mode(value)
+    }
+
+    if lua.type(L, index) == .STRING {
+        buffer: [32]u8
+        raw_name := lua_argument_string(L, index)
+        if len(raw_name) > 0 && len(raw_name) <= len(buffer) {
+            switch buffer_write_string_lower(&buffer, raw_name) {
+            case "custom":
+                return .Custom
+            case "free":
+                return .Free
+            case "first_person", "fps":
+                return .First_Person
+            case "orbital", "orbit":
+                return .Orbital
+            }
+        }
+    }
+
+    return default_mode
+}
+
 // =============================================================================
 // Lua Procedures
 // =============================================================================
@@ -178,6 +205,75 @@ lua_camera_get_right :: proc "c" (L: ^lua.State) -> i32 {
 }
 
 @(private = "file")
+lua_camera_set_up :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, start_index, valid := lua_opt_camera_handle(L, 1)
+    if valid {
+        cursor := lua_cursor(L, start_index)
+        camera_set_up(handle, lua_next_vector3(&cursor, {0.0, 1.0, 0.0}))
+    }
+
+    return 0
+}
+
+@(private = "file")
+lua_camera_set_fov :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, start_index, valid := lua_opt_camera_handle(L, 1)
+    if valid {
+        camera_set_fov(handle, lua_argument_float(L, start_index, 60.0))
+    }
+
+    return 0
+}
+
+@(private = "file")
+lua_camera_get_fov :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, _, valid := lua_opt_camera_handle(L, 1)
+    if !valid {
+        return lua_return_float(L, 60.0)
+    }
+
+    return lua_return_float(L, camera_get_fov(handle))
+}
+
+@(private = "file")
+lua_camera_set_mode :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, start_index, valid := lua_opt_camera_handle(L, 1)
+    if valid {
+        camera_set_mode(handle, lua_argument_camera_mode(L, start_index))
+    }
+
+    return 0
+}
+
+@(private = "file")
+lua_camera_set_controls_enabled :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, start_index, valid := lua_opt_camera_handle(L, 1)
+    if valid {
+        camera_set_controls_enabled(handle, lua_argument_boolean(L, start_index, true))
+    }
+
+    return 0
+}
+
+@(private = "file")
+lua_camera_set_clip_planes :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, start_index, valid := lua_opt_camera_handle(L, 1)
+    if valid {
+        near_plane := lua_argument_float(L, start_index, 0.05)
+        far_plane := lua_argument_float(L, start_index + 1, 1000.0)
+        camera_set_clip_planes(handle, near_plane, far_plane)
+    }
+
+    return 0
+}
+
+@(private = "file")
 lua_camera_add_trauma :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
     handle, start_index, valid := lua_opt_camera_handle(L, 1)
@@ -326,6 +422,12 @@ CAMERA_HANDLE_METHODS := [?]Lua_Function {
     {"get_target", lua_camera_get_target},
     {"get_forward", lua_camera_get_forward},
     {"get_right", lua_camera_get_right},
+    {"set_up", lua_camera_set_up},
+    {"set_fov", lua_camera_set_fov},
+    {"get_fov", lua_camera_get_fov},
+    {"set_mode", lua_camera_set_mode},
+    {"set_controls_enabled", lua_camera_set_controls_enabled},
+    {"set_clip_planes", lua_camera_set_clip_planes},
     {"add_trauma", lua_camera_add_trauma},
     {"get_trauma", lua_camera_get_trauma},
     {"set_speed", lua_camera_set_speed},
@@ -353,6 +455,12 @@ MODULE_CAMERA_FUNCTIONS := [?]Lua_Function {
     {"get_target", lua_camera_get_target},
     {"get_forward", lua_camera_get_forward},
     {"get_right", lua_camera_get_right},
+    {"set_up", lua_camera_set_up},
+    {"set_fov", lua_camera_set_fov},
+    {"get_fov", lua_camera_get_fov},
+    {"set_mode", lua_camera_set_mode},
+    {"set_controls_enabled", lua_camera_set_controls_enabled},
+    {"set_clip_planes", lua_camera_set_clip_planes},
     {"add_trauma", lua_camera_add_trauma},
     {"get_trauma", lua_camera_get_trauma},
     {"set_speed", lua_camera_set_speed},

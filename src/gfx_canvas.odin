@@ -23,6 +23,7 @@ Canvas_Filter :: enum {
 @(private)
 Canvas :: struct {
     target:                rl.RenderTexture2D,
+    texture_handle:        Texture_Handle,
     virtual_width:         int,
     virtual_height:        int,
     scale_mode:            Canvas_Scale_Mode,
@@ -86,6 +87,11 @@ canvas_shutdown :: proc() {
 
 @(private = "file")
 canvas_destroy :: proc(canvas: ^Canvas) {
+    if canvas.texture_handle.generation > 0 {
+        unregister_texture(canvas.texture_handle)
+        canvas.texture_handle = {}
+    }
+
     if rl.IsRenderTextureValid(canvas.target) {
         rl.UnloadRenderTexture(canvas.target)
         canvas.target = {}
@@ -106,8 +112,12 @@ canvas_create :: proc(resource_id: string, virtual_width, virtual_height: int, s
     filter_mode: rl.TextureFilter = (filter == .Point) ? .POINT : .BILINEAR
     rl.SetTextureFilter(raylib_render_texture.texture, filter_mode)
 
+    texture_filter: Texture_Filter = (filter == .Point) ? .Point : .Bilinear
+    texture_handle := texture_register_external("", raylib_render_texture.texture, texture_filter, .Clamp, owns_texture = false)
+
     canvas := Canvas {
         target         = raylib_render_texture,
+        texture_handle = texture_handle,
         virtual_width  = virtual_width,
         virtual_height = virtual_height,
         scale_mode     = scale_mode,
@@ -137,6 +147,14 @@ canvas_get_dimensions :: proc(handle: Canvas_Handle = {}) -> (virtual_width: int
     }
 
     return 0, 0
+}
+
+canvas_get_texture_handle :: proc(handle: Canvas_Handle = {}) -> (texture_handle: Texture_Handle, exists: bool) #optional_ok {
+    if canvas, found := resolve_canvas(handle); found && texture_is_valid(canvas.texture_handle) {
+        return canvas.texture_handle, true
+    }
+
+    return {}, false
 }
 
 // =============================================================================
@@ -282,6 +300,56 @@ canvas_get_destination_rectangle :: proc(handle: Canvas_Handle = {}) -> Rectangl
     }
 
     return {}
+}
+
+draw_canvas_rect :: proc(handle: Canvas_Handle, destination: Rectangle, source: Maybe(Rectangle) = nil, origin: Origin = {0.0, 0.0}, rotation: f32 = 0.0, tint: Colour = WHITE) {
+    canvas, exists := registry_get(&_canvas_manager.registry, handle)
+    if !exists || !rl.IsRenderTextureValid(canvas.target) {
+        return
+    }
+
+    resolved_source := source.? or_else Rectangle{0.0, 0.0, f32(canvas.target.texture.width), f32(canvas.target.texture.height)}
+    // RenderTexture textures are vertically inverted in OpenGL
+    flipped_source := Rectangle {
+        x      = resolved_source.x,
+        y      = f32(canvas.target.texture.height) - (resolved_source.y + resolved_source.height),
+        width  = resolved_source.width,
+        height = -resolved_source.height,
+    }
+
+    rl.DrawTexturePro(canvas.target.texture, flipped_source, destination, origin, rotation, tint)
+}
+
+canvas_bake_to_texture :: proc(handle: Canvas_Handle, resource_id: string, region: Maybe(Rectangle) = nil, filter: Texture_Filter = .Point, wrap: Texture_Wrap = .Clamp) -> Texture_Handle {
+    canvas, exists := resolve_canvas(handle)
+    if !exists || !rl.IsRenderTextureValid(canvas.target) {
+        return {}
+    }
+
+    raylib_image := rl.LoadImageFromTexture(canvas.target.texture)
+    if !rl.IsImageValid(raylib_image) {
+        log.errorf("Failed to read back pixels from canvas for '%s'", resource_id)
+        return {}
+    }
+    defer rl.UnloadImage(raylib_image)
+
+    rl.ImageFlipVertical(&raylib_image)
+
+    if crop_region, has_region := region.?; has_region {
+        rl.ImageCrop(&raylib_image, crop_region)
+    }
+
+    if raylib_image.format != .UNCOMPRESSED_R8G8B8A8 {
+        rl.ImageFormat(&raylib_image, .UNCOMPRESSED_R8G8B8A8)
+    }
+
+    byte_count := int(raylib_image.width) * int(raylib_image.height) * 4
+    if byte_count <= 0 || raylib_image.data == nil {
+        return {}
+    }
+
+    pixels := (cast([^]u8)raylib_image.data)[:byte_count]
+    return texture_create_from_pixels(resource_id, int(raylib_image.width), int(raylib_image.height), pixels, filter, wrap, mipmaps = false)
 }
 
 // =============================================================================

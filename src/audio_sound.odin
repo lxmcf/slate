@@ -1,6 +1,5 @@
 package slate
 
-import "core:encoding/json"
 import "core:math"
 import "core:math/linalg"
 import "core:math/rand"
@@ -40,6 +39,7 @@ Sound_Voice :: struct {
     is_active:        bool,
     is_paused:        bool,
     is_stream_paused: bool,
+    is_looping:       bool,
     alias:            rl.Sound,
     sound_hash:       Resource_Hash,
     group_hash:       Resource_Hash,
@@ -177,22 +177,22 @@ unregister_sound :: proc {
 // Public Standard Playback
 // =============================================================================
 
-play_sound_by_handle :: proc(handle: Sound_Handle, volume: f32 = 1.0, pitch: f32 = 1.0, pan: f32 = 0.0) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
+play_sound_by_handle :: proc(handle: Sound_Handle, volume: f32 = 1.0, pitch: f32 = 1.0, pan: f32 = 0.0, loop: bool = false) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
     sound, hash, exists := lookup_sound_by_handle(handle)
     if !exists {
         return {}, false
     }
 
-    return play_sound_impl(sound, hash, volume, pitch, pan)
+    return play_sound_impl(sound, hash, volume, pitch, pan, loop = loop)
 }
 
-play_sound_by_resource_id :: proc(resource_id: string, volume: f32 = 1.0, pitch: f32 = 1.0, pan: f32 = 0.0) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
+play_sound_by_resource_id :: proc(resource_id: string, volume: f32 = 1.0, pitch: f32 = 1.0, pan: f32 = 0.0, loop: bool = false) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
     sound, sound_hash, exists := lookup_sound_by_resource_id(resource_id)
     if !exists {
         return {}, false
     }
 
-    return play_sound_impl(sound, sound_hash, volume, pitch, pan)
+    return play_sound_impl(sound, sound_hash, volume, pitch, pan, loop = loop)
 }
 
 play_sound :: proc {
@@ -243,22 +243,33 @@ calculate_spatial_audio_3d :: proc(sound_position: Vector3, listener_position: V
     return volume_multiplier, pan, volume_multiplier > 0.001
 }
 
-play_sound_2d_by_handle :: proc(handle: Sound_Handle, position: Vector2, volume: f32 = 1.0, pitch: f32 = 1.0, minimum_distance: f32 = 120.0, maximum_distance: f32 = 900.0) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
+play_sound_2d_by_handle :: proc(handle: Sound_Handle, position: Vector2, volume: f32 = 1.0, pitch: f32 = 1.0, minimum_distance: f32 = 120.0, maximum_distance: f32 = 900.0, loop: bool = false) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
     sound, hash, exists := lookup_sound_by_handle(handle)
     if !exists {
         return {}, false
     }
 
-    return play_sound_2d_impl(sound, hash, position, volume, pitch, minimum_distance, maximum_distance)
+    return play_sound_2d_impl(sound, hash, position, volume, pitch, minimum_distance, maximum_distance, loop)
 }
 
-play_sound_2d_by_resource_id :: proc(resource_id: string, position: Vector2, volume: f32 = 1.0, pitch: f32 = 1.0, minimum_distance: f32 = 120.0, maximum_distance: f32 = 900.0) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
+play_sound_2d_by_resource_id :: proc(
+    resource_id: string,
+    position: Vector2,
+    volume: f32 = 1.0,
+    pitch: f32 = 1.0,
+    minimum_distance: f32 = 120.0,
+    maximum_distance: f32 = 900.0,
+    loop: bool = false,
+) -> (
+    voice: Sound_Voice_Handle,
+    success: bool,
+) #optional_ok {
     sound, sound_hash, exists := lookup_sound_by_resource_id(resource_id)
     if !exists {
         return {}, false
     }
 
-    return play_sound_2d_impl(sound, sound_hash, position, volume, pitch, minimum_distance, maximum_distance)
+    return play_sound_2d_impl(sound, sound_hash, position, volume, pitch, minimum_distance, maximum_distance, loop)
 }
 
 play_sound_2d :: proc {
@@ -266,22 +277,22 @@ play_sound_2d :: proc {
     play_sound_2d_by_resource_id,
 }
 
-play_sound_3d_by_handle :: proc(handle: Sound_Handle, position: Vector3, volume: f32 = 1.0, pitch: f32 = 1.0, minimum_distance: f32 = 1.0, maximum_distance: f32 = 35.0) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
+play_sound_3d_by_handle :: proc(handle: Sound_Handle, position: Vector3, volume: f32 = 1.0, pitch: f32 = 1.0, minimum_distance: f32 = 1.0, maximum_distance: f32 = 35.0, loop: bool = false) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
     sound, hash, exists := lookup_sound_by_handle(handle)
     if !exists {
         return {}, false
     }
 
-    return play_sound_3d_impl(sound, hash, position, volume, pitch, minimum_distance, maximum_distance)
+    return play_sound_3d_impl(sound, hash, position, volume, pitch, minimum_distance, maximum_distance, loop)
 }
 
-play_sound_3d_by_resource_id :: proc(resource_id: string, position: Vector3, volume: f32 = 1.0, pitch: f32 = 1.0, minimum_distance: f32 = 1.0, maximum_distance: f32 = 35.0) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
+play_sound_3d_by_resource_id :: proc(resource_id: string, position: Vector3, volume: f32 = 1.0, pitch: f32 = 1.0, minimum_distance: f32 = 1.0, maximum_distance: f32 = 35.0, loop: bool = false) -> (voice: Sound_Voice_Handle, success: bool) #optional_ok {
     sound, sound_hash, exists := lookup_sound_by_resource_id(resource_id)
     if !exists {
         return {}, false
     }
 
-    return play_sound_3d_impl(sound, sound_hash, position, volume, pitch, minimum_distance, maximum_distance)
+    return play_sound_3d_impl(sound, sound_hash, position, volume, pitch, minimum_distance, maximum_distance, loop)
 }
 
 play_sound_3d :: proc {
@@ -354,6 +365,20 @@ set_sound_voice_pan :: proc(handle: Sound_Voice_Handle, pan: f32) {
         voice.user_pan = clamp(pan, -1.0, 1.0)
         apply_voice_parameters(voice)
     }
+}
+
+set_sound_voice_looping :: proc(handle: Sound_Voice_Handle, looping: bool) {
+    if voice, exists := get_voice_from_handle(handle); exists {
+        voice.is_looping = looping
+    }
+}
+
+sound_voice_is_looping :: proc(handle: Sound_Voice_Handle) -> bool {
+    if voice, exists := get_voice_from_handle(handle); exists {
+        return voice.is_looping
+    }
+
+    return false
 }
 
 set_sound_voice_position_2d :: proc(handle: Sound_Voice_Handle, position: Vector2) {
@@ -433,8 +458,12 @@ sounds_update :: proc(delta_time: f32) {
             rl.ResumeSound(voice.alias)
             voice.is_stream_paused = false
         } else if !rl.IsSoundPlaying(voice.alias) {
-            release_sound_voice(&voice)
-            continue
+            if voice.is_looping {
+                rl.PlaySound(voice.alias)
+            } else {
+                release_sound_voice(&voice)
+                continue
+            }
         }
 
         apply_voice_parameters(&voice)
@@ -469,7 +498,7 @@ sound_loader :: proc(files: []VFS_File) {
         data.volume = 1.0
         data.pitch = 1.0
 
-        if unmarshal_error := json.unmarshal(raw_bytes, &data, allocator = context.temp_allocator); unmarshal_error != nil {
+        if !vfs_unmarshal_json(raw_bytes, &data) {
             continue
         }
 
@@ -582,27 +611,27 @@ lookup_sound_by_resource_id :: #force_inline proc(resource_id: string) -> (^Soun
 }
 
 @(private = "file")
-play_sound_2d_impl :: #force_inline proc(sound: ^Sound_Asset, sound_hash: Resource_Hash, position: Vector2, volume, pitch, minimum_distance, maximum_distance: f32) -> (Sound_Voice_Handle, bool) {
+play_sound_2d_impl :: #force_inline proc(sound: ^Sound_Asset, sound_hash: Resource_Hash, position: Vector2, volume, pitch, minimum_distance, maximum_distance: f32, loop: bool = false) -> (Sound_Voice_Handle, bool) {
     listener_position, listener_right := get_active_audio_listener_2d()
     volume_multiplier, pan, audible := calculate_spatial_audio_2d(position, listener_position, listener_right, minimum_distance, maximum_distance)
 
-    if !audible {
+    if !audible && !loop {
         return {}, false
     }
 
-    return play_sound_impl(sound, sound_hash, volume, pitch, pan, true, false, position, {}, minimum_distance, maximum_distance, volume_multiplier)
+    return play_sound_impl(sound, sound_hash, volume, pitch, pan, true, false, position, {}, minimum_distance, maximum_distance, volume_multiplier, loop)
 }
 
 @(private = "file")
-play_sound_3d_impl :: #force_inline proc(sound: ^Sound_Asset, sound_hash: Resource_Hash, position: Vector3, volume, pitch, minimum_distance, maximum_distance: f32) -> (Sound_Voice_Handle, bool) {
+play_sound_3d_impl :: #force_inline proc(sound: ^Sound_Asset, sound_hash: Resource_Hash, position: Vector3, volume, pitch, minimum_distance, maximum_distance: f32, loop: bool = false) -> (Sound_Voice_Handle, bool) {
     listener_position, listener_right := get_active_audio_listener_3d()
     volume_multiplier, pan, audible := calculate_spatial_audio_3d(position, listener_position, listener_right, minimum_distance, maximum_distance)
 
-    if !audible {
+    if !audible && !loop {
         return {}, false
     }
 
-    return play_sound_impl(sound, sound_hash, volume, pitch, pan, true, true, {}, position, minimum_distance, maximum_distance, volume_multiplier)
+    return play_sound_impl(sound, sound_hash, volume, pitch, pan, true, true, {}, position, minimum_distance, maximum_distance, volume_multiplier, loop)
 }
 
 @(private = "file")
@@ -707,6 +736,7 @@ release_sound_voice :: proc(voice: ^Sound_Voice) {
     voice.is_active = false
     voice.is_paused = false
     voice.is_stream_paused = false
+    voice.is_looping = false
     voice.is_spatial = false
     voice.sound_hash = 0
     voice.group_hash = 0
@@ -738,6 +768,7 @@ play_sound_impl :: proc(
     minimum_distance: f32 = 0.0,
     maximum_distance: f32 = 0.0,
     spatial_volume_multiplier: f32 = 1.0,
+    loop: bool = false,
 ) -> (
     handle: Sound_Voice_Handle,
     success: bool,
@@ -762,7 +793,7 @@ play_sound_impl :: proc(
 
     group_volume := audio_group_get_effective_volume(sound.group_hash)
     effective_volume := clamp(sound.base_volume * group_volume * clamped_user_volume * spatial_volume_multiplier, 0.0, 1.0)
-    if effective_volume <= 0.0 {
+    if effective_volume <= 0.0 && !loop {
         return {}, false
     }
 
@@ -805,6 +836,7 @@ play_sound_impl :: proc(
     voice.maximum_distance = maximum_distance
     voice.is_paused = false
     voice.is_stream_paused = false
+    voice.is_looping = loop
 
     rl.SetSoundVolume(voice.alias, effective_volume)
     rl.SetSoundPitch(voice.alias, effective_pitch)

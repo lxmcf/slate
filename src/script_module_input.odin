@@ -416,6 +416,20 @@ lua_input_bind_action_gamepad_button :: proc "c" (L: ^lua.State) -> i32 {
 }
 
 @(private = "file")
+lua_input_bind_action_gamepad_axis :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    action_name := lua_argument_string(L, 1)
+    axis := lua_argument_gamepad_axis(L, 2)
+    threshold := lua_argument_float(L, 3, 0.5)
+    gamepad := Gamepad(lua_argument_integer(L, 4, 0))
+    if len(action_name) > 0 {
+        bind_action_gamepad_axis(action_name, axis, threshold, gamepad)
+    }
+
+    return 0
+}
+
+@(private = "file")
 lua_input_bind_axis_keys :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
     axis_name := lua_argument_string(L, 1)
@@ -435,9 +449,48 @@ lua_input_bind_axis_gamepad :: proc "c" (L: ^lua.State) -> i32 {
     gamepad_axis := lua_argument_gamepad_axis(L, 2)
     deadzone := lua_argument_float(L, 3, 0.15)
     gamepad := Gamepad(lua_argument_integer(L, 4, 0))
+    scale := lua_argument_float(L, 5, 1.0)
     if len(axis_name) > 0 {
-        bind_axis_gamepad(axis_name, gamepad_axis, deadzone, gamepad)
+        bind_axis_gamepad(axis_name, gamepad_axis, deadzone, gamepad, scale)
     }
+
+    return 0
+}
+
+@(private = "file")
+lua_input_bind_axis_gamepad_buttons :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    axis_name := lua_argument_string(L, 1)
+    negative := lua_argument_gamepad_button(L, 2)
+    positive := lua_argument_gamepad_button(L, 3)
+    gamepad := Gamepad(lua_argument_integer(L, 4, 0))
+    if len(axis_name) > 0 && negative != .UNKNOWN && positive != .UNKNOWN {
+        bind_axis_gamepad_buttons(axis_name, negative, positive, gamepad)
+    }
+
+    return 0
+}
+
+@(private = "file")
+lua_input_clear_action_bindings :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    clear_action_bindings(lua_argument_string(L, 1))
+
+    return 0
+}
+
+@(private = "file")
+lua_input_clear_axis_bindings :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    clear_axis_bindings(lua_argument_string(L, 1))
+
+    return 0
+}
+
+@(private = "file")
+lua_input_clear_all_bindings :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    clear_all_bindings()
 
     return 0
 }
@@ -678,6 +731,27 @@ lua_input_get_gamepad_axis :: proc "c" (L: ^lua.State) -> i32 {
 }
 
 @(private = "file")
+lua_input_get_gamepad_trigger :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    axis := lua_argument_gamepad_axis(L, 1, .LEFT_TRIGGER)
+    deadzone := lua_argument_float(L, 2, 0.05)
+    gamepad := Gamepad(lua_argument_integer(L, 3, 0))
+
+    return lua_return_float(L, get_gamepad_trigger(axis, deadzone, gamepad))
+}
+
+@(private = "file")
+lua_input_get_gamepad_stick :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    axis_x := lua_argument_gamepad_axis(L, 1, .LEFT_X)
+    axis_y := lua_argument_gamepad_axis(L, 2, .LEFT_Y)
+    deadzone := lua_argument_float(L, 3, 0.15)
+    gamepad := Gamepad(lua_argument_integer(L, 4, 0))
+
+    return lua_return_vector2(L, get_gamepad_stick(axis_x, axis_y, deadzone, gamepad))
+}
+
+@(private = "file")
 lua_input_set_gamepad_vibration :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
     left_motor := lua_argument_float(L, 1, 0.0)
@@ -731,6 +805,14 @@ lua_input_get_action_axis :: proc "c" (L: ^lua.State) -> i32 {
 }
 
 @(private = "file")
+lua_input_get_last_input_device :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    device := get_last_input_device()
+
+    return lua_return_string(L, device == .Gamepad ? "gamepad" : "keyboard_mouse")
+}
+
+@(private = "file")
 lua_input_get_clipboard :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
 
@@ -772,12 +854,15 @@ MODULE_INPUT_FUNCTIONS := [?]Lua_Function {
     {"is_gamepad_button_down", lua_input_is_gamepad_button_down},
     {"is_gamepad_button_released", lua_input_is_gamepad_button_released},
     {"get_gamepad_axis", lua_input_get_gamepad_axis},
+    {"get_gamepad_trigger", lua_input_get_gamepad_trigger},
+    {"get_gamepad_stick", lua_input_get_gamepad_stick},
     {"set_gamepad_vibration", lua_input_set_gamepad_vibration},
     {"stop_gamepad_vibration", lua_input_stop_gamepad_vibration},
     {"is_action_pressed", lua_input_is_action_pressed},
     {"is_action_down", lua_input_is_action_down},
     {"is_action_released", lua_input_is_action_released},
     {"get_action_axis", lua_input_get_action_axis},
+    {"get_last_input_device", lua_input_get_last_input_device},
     {"get_clipboard", lua_input_get_clipboard},
     {"set_clipboard", lua_input_set_clipboard},
     {"set_mouse_cursor", lua_input_set_mouse_cursor},
@@ -786,8 +871,13 @@ MODULE_INPUT_FUNCTIONS := [?]Lua_Function {
     {"bind_action_key", lua_input_bind_action_key},
     {"bind_action_mouse_button", lua_input_bind_action_mouse_button},
     {"bind_action_gamepad_button", lua_input_bind_action_gamepad_button},
+    {"bind_action_gamepad_axis", lua_input_bind_action_gamepad_axis},
     {"bind_axis_keys", lua_input_bind_axis_keys},
     {"bind_axis_gamepad", lua_input_bind_axis_gamepad},
+    {"bind_axis_gamepad_buttons", lua_input_bind_axis_gamepad_buttons},
+    {"clear_action_bindings", lua_input_clear_action_bindings},
+    {"clear_axis_bindings", lua_input_clear_axis_bindings},
+    {"clear_all_bindings", lua_input_clear_all_bindings},
     {"has_clipboard", lua_input_has_clipboard},
 }
 

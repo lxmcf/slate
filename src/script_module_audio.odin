@@ -74,8 +74,9 @@ lua_audio_play_sound :: proc "c" (L: ^lua.State) -> i32 {
     volume := lua_argument_float(L, 2, 1.0)
     pitch := lua_argument_float(L, 3, 1.0)
     pan := lua_argument_float(L, 4, 0.0)
+    loop := lua_argument_boolean(L, 5, false)
 
-    voice, success := play_sound(resource_id, volume, pitch, pan)
+    voice, success := play_sound(resource_id, volume, pitch, pan, loop)
     if !success {
         return lua_return_nil(L)
     }
@@ -95,8 +96,9 @@ lua_audio_play_sound_2d :: proc "c" (L: ^lua.State) -> i32 {
     pitch := lua_next_float(&cursor, 1.0)
     minimum_distance := lua_next_float(&cursor, 120.0)
     maximum_distance := lua_next_float(&cursor, 900.0)
+    loop := lua_next_boolean(&cursor, false)
 
-    voice, success := play_sound_2d(resource_id, position, volume, pitch, minimum_distance, maximum_distance)
+    voice, success := play_sound_2d(resource_id, position, volume, pitch, minimum_distance, maximum_distance, loop)
     if !success {
         return lua_return_nil(L)
     }
@@ -116,8 +118,9 @@ lua_audio_play_sound_3d :: proc "c" (L: ^lua.State) -> i32 {
     pitch := lua_next_float(&cursor, 1.0)
     minimum_distance := lua_next_float(&cursor, 1.0)
     maximum_distance := lua_next_float(&cursor, 35.0)
+    loop := lua_next_boolean(&cursor, false)
 
-    voice, success := play_sound_3d(resource_id, position, volume, pitch, minimum_distance, maximum_distance)
+    voice, success := play_sound_3d(resource_id, position, volume, pitch, minimum_distance, maximum_distance, loop)
     if !success {
         return lua_return_nil(L)
     }
@@ -259,6 +262,24 @@ lua_audio_voice_set_pan :: proc "c" (L: ^lua.State) -> i32 {
 }
 
 @(private = "file")
+lua_audio_voice_set_looping :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    if voice, valid := script_to_handle(L, 1, VOICE_METATABLE, Sound_Voice); valid {
+        set_sound_voice_looping(voice, lua_argument_boolean(L, 2, true))
+    }
+
+    return 0
+}
+
+@(private = "file")
+lua_audio_voice_is_looping :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    voice, valid := script_to_handle(L, 1, VOICE_METATABLE, Sound_Voice)
+
+    return lua_return_boolean(L, valid && sound_voice_is_looping(voice))
+}
+
+@(private = "file")
 lua_audio_voice_set_position_2d :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
     if voice, valid := script_to_handle(L, 1, VOICE_METATABLE, Sound_Voice); valid {
@@ -315,10 +336,6 @@ lua_audio_set_group_paused :: proc "c" (L: ^lua.State) -> i32 {
 
     return 0
 }
-
-// =============================================================================
-// Lua Procedures (Audio Groups)
-// =============================================================================
 
 @(private = "file")
 lua_audio_is_group_valid :: proc "c" (L: ^lua.State) -> i32 {
@@ -453,6 +470,8 @@ VOICE_HANDLE_METHODS := [?]Lua_Function {
     {"set_volume", lua_audio_voice_set_volume},
     {"set_pitch", lua_audio_voice_set_pitch},
     {"set_pan", lua_audio_voice_set_pan},
+    {"set_looping", lua_audio_voice_set_looping},
+    {"is_looping", lua_audio_voice_is_looping},
     {"set_position", lua_audio_voice_set_position_2d},
     {"set_position_3d", lua_audio_voice_set_position_3d},
 }
@@ -486,6 +505,8 @@ MODULE_AUDIO_FUNCTIONS := [?]Lua_Function {
     {"set_voice_volume", lua_audio_voice_set_volume},
     {"set_voice_pitch", lua_audio_voice_set_pitch},
     {"set_voice_pan", lua_audio_voice_set_pan},
+    {"set_voice_looping", lua_audio_voice_set_looping},
+    {"is_voice_looping", lua_audio_voice_is_looping},
     {"set_voice_position", lua_audio_voice_set_position_2d},
     {"set_voice_position_3d", lua_audio_voice_set_position_3d},
     {"is_group_valid", lua_audio_is_group_valid},

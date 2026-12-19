@@ -1,7 +1,5 @@
 package slate
 
-import "core:encoding/json"
-
 import "log"
 
 // =============================================================================
@@ -262,7 +260,7 @@ audio_group_loader :: proc(files: []VFS_File) {
         data: Audio_Group_JSON
         data.volume = 1.0
 
-        if unmarshal_error := json.unmarshal(raw_bytes, &data, allocator = context.temp_allocator); unmarshal_error != nil {
+        if !vfs_unmarshal_json(raw_bytes, &data) {
             continue
         }
 

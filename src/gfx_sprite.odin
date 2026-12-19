@@ -1,6 +1,5 @@
 package slate
 
-import "core:encoding/json"
 import img "core:image"
 import "core:strings"
 import "log"
@@ -205,6 +204,36 @@ sprite_get_nslice :: #force_inline proc(handle: Sprite_Handle) -> (NSlice_Info, 
 
     return {}, false
 }
+
+sprite_get_uvs :: proc(handle: Sprite_Handle, frame_index: int = 0) -> (uv_bounds: Rectangle, page: int, success: bool) {
+    sprite, exists := registry_get(&_sprite_manager.registry, handle)
+    if !exists {
+        return {}, 0, false
+    }
+
+    sprite_frame, valid := resolve_sprite_frame(sprite, frame_index)
+    if !valid {
+        return {}, 0, false
+    }
+
+    page_width, page_height := atlas_get_page_size(sprite_frame.page)
+    if page_width <= 0 || page_height <= 0 {
+        return {}, 0, false
+    }
+
+    inverse_width := 1.0 / f32(page_width)
+    inverse_height := 1.0 / f32(page_height)
+
+    uv_bounds = Rectangle {
+        x      = sprite_frame.bounds.x * inverse_width,
+        y      = sprite_frame.bounds.y * inverse_height,
+        width  = sprite_frame.bounds.width * inverse_width,
+        height = sprite_frame.bounds.height * inverse_height,
+    }
+
+    return uv_bounds, sprite_frame.page, true
+}
+
 
 // =============================================================================
 // Animation Clip Inspection & Evaluation
@@ -426,8 +455,8 @@ sprite_loader :: proc(files: []VFS_File) {
         }
 
         data: Sprite_JSON
-        if unmarshal_error := json.unmarshal(raw_bytes, &data, allocator = context.temp_allocator); unmarshal_error != nil {
-            log.errorf("Failed to parse JSON for '%s': %v", vfs_file_identifier(file), unmarshal_error)
+        if !vfs_unmarshal_json(raw_bytes, &data) {
+            log.errorf("Failed to parse JSON for '%s'", vfs_file_identifier(file))
             continue
         }
 

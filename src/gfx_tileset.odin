@@ -1,6 +1,5 @@
 package slate
 
-import "core:encoding/json"
 import "core:math"
 _ :: math
 
@@ -344,8 +343,8 @@ tileset_loader :: proc(files: []VFS_File) {
         }
 
         data: Tileset_JSON
-        if unmarshal_error := json.unmarshal(raw_bytes, &data, allocator = context.temp_allocator); unmarshal_error != nil {
-            log.errorf("Failed to parse JSON for '%s': %v", vfs_file_identifier(file), unmarshal_error)
+        if !vfs_unmarshal_json(raw_bytes, &data) {
+            log.errorf("Failed to parse JSON for '%s'", vfs_file_identifier(file))
             continue
         }
 

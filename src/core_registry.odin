@@ -127,6 +127,27 @@ registry_register :: proc {
     registry_register_by_resource_id,
 }
 
+registry_register_anonymous :: proc(registry: ^Registry($T), value: T) -> Handle(T) {
+    index: u32
+    generation: u32 = 1
+
+    if len(registry.free_indices) > 0 {
+        index = pop(&registry.free_indices)
+
+        slot := &registry.slots[index]
+        generation = slot.generation
+
+        slot.occupied = true
+        slot.hash = 0
+        slot.value = value
+    } else {
+        index = u32(len(registry.slots))
+        append(&registry.slots, Slot(T){hash = 0, generation = 1, occupied = true, value = value})
+    }
+
+    return Handle(T){index = index, generation = generation}
+}
+
 // =============================================================================
 // Retrieval
 // =============================================================================
@@ -233,7 +254,9 @@ registry_remove_by_handle :: proc(registry: ^Registry($T), handle: Handle(T)) ->
     slot.occupied = false
     bump_slot_generation(slot)
 
-    delete_key(&registry.hash_to_index, slot.hash)
+    if slot.hash != 0 {
+        delete_key(&registry.hash_to_index, slot.hash)
+    }
     append(&registry.free_indices, handle.index)
 
     return true

@@ -125,6 +125,52 @@ lua_shader_set_colour :: proc "c" (L: ^lua.State) -> i32 {
 }
 
 @(private = "file")
+lua_shader_set_matrix :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, valid := lua_opt_shader_handle(L, 1)
+    if !valid || !lua.istable(L, 3) || lua.rawlen(L, 3) < 16 {
+        return 0
+    }
+
+    uniform_name := lua_argument_string(L, 2)
+    values: [16]f32
+    for index in 0 ..< 16 {
+        lua.rawgeti(L, 3, lua.Integer(index + 1))
+        values[index] = lua_argument_float(L, -1, 0.0)
+        lua.pop(L, 1)
+    }
+
+    matrix_value := Matrix{values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13], values[14], values[15]}
+
+    shader_set_matrix(handle, uniform_name, matrix_value)
+    return 0
+}
+
+@(private = "file")
+lua_shader_set_float_array :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    handle, valid := lua_opt_shader_handle(L, 1)
+    if !valid || !lua.istable(L, 3) {
+        return 0
+    }
+
+    count := int(lua.rawlen(L, 3))
+    if count == 0 {
+        return 0
+    }
+
+    values := make([]f32, count, context.temp_allocator)
+    for index in 0 ..< count {
+        lua.rawgeti(L, 3, lua.Integer(index + 1))
+        values[index] = lua_argument_float(L, -1, 0.0)
+        lua.pop(L, 1)
+    }
+
+    shader_set_float_array(handle, lua_argument_string(L, 2), values)
+    return 0
+}
+
+@(private = "file")
 lua_shader_set_integer :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
     handle, valid := lua_opt_shader_handle(L, 1)
@@ -242,6 +288,8 @@ SHADER_HANDLE_METHODS := [?]Lua_Function {
     {"set_vector3", lua_shader_set_vector3},
     {"set_vector4", lua_shader_set_vector4},
     {"set_colour", lua_shader_set_colour},
+    {"set_matrix", lua_shader_set_matrix},
+    {"set_float_array", lua_shader_set_float_array},
     {"set_integer", lua_shader_set_integer},
     {"set_texture", lua_shader_set_texture},
     {"update_lighting", lua_shader_update_lighting},
@@ -259,6 +307,8 @@ MODULE_SHADER_FUNCTIONS := [?]Lua_Function {
     {"set_vector3", lua_shader_set_vector3},
     {"set_vector4", lua_shader_set_vector4},
     {"set_colour", lua_shader_set_colour},
+    {"set_matrix", lua_shader_set_matrix},
+    {"set_float_array", lua_shader_set_float_array},
     {"set_integer", lua_shader_set_integer},
     {"set_texture", lua_shader_set_texture},
     {"set_sun_light", lua_shader_set_sun_light},

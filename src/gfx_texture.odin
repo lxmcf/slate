@@ -1,12 +1,10 @@
 package slate
 
-// FIXME: CheckRenderBatchLimit returns bool, need to push update to Odin
-
-import "core:encoding/json"
 import img "core:image"
 import _ "core:image/png"
 import _ "core:image/qoi"
 import "core:math"
+import "core:mem"
 import "core:path/filepath"
 import "core:slice"
 
@@ -43,12 +41,19 @@ Texture_Wrap :: enum i32 {
 
 @(private)
 Texture :: struct {
-    texture:     rl.Texture2D,
-    width:       int,
-    height:      int,
-    filter:      Texture_Filter,
-    wrap:        Texture_Wrap,
-    has_mipmaps: bool,
+    texture:      rl.Texture2D,
+    width:        int,
+    height:       int,
+    filter:       Texture_Filter,
+    wrap:         Texture_Wrap,
+    has_mipmaps:  bool,
+    owns_texture: bool,
+}
+
+Image_Data :: struct {
+    width:  int,
+    height: int,
+    pixels: []u8,
 }
 
 Texture_Handle :: Handle(Texture)
@@ -119,10 +124,11 @@ texture_destroy_entry :: proc(entry: ^Texture) {
         return
     }
 
-    if rl.IsTextureValid(entry.texture) {
+    if entry.owns_texture && rl.IsTextureValid(entry.texture) {
         rl.UnloadTexture(entry.texture)
-        entry.texture = {}
     }
+
+    entry.texture = {}
 }
 
 // =============================================================================
@@ -502,6 +508,8 @@ draw_texture_cube :: proc(handle: Texture_Handle, position: Vector3, width: f32 
     v1 := uv_scale.y
 
     rlgl.SetTexture(entry.texture.id)
+    // FIXME: CheckRenderBatchLimit returns bool
+    // Changed pending upstream to Odin: https://github.com/odin-lang/Odin/pull/8916
     if rlgl.CheckRenderBatchLimit(24) == 1 {
         rlgl.SetTexture(entry.texture.id)
     }
@@ -670,8 +678,8 @@ texture_loader :: proc(files: []VFS_File) {
         }
 
         data: Texture_JSON
-        if unmarshal_error := json.unmarshal(raw_bytes, &data, allocator = context.temp_allocator); unmarshal_error != nil {
-            log.errorf("Failed to parse JSON for '%s': %v", vfs_file_identifier(file), unmarshal_error)
+        if !vfs_unmarshal_json(raw_bytes, &data) {
+            log.errorf("Failed to parse JSON for '%s'", vfs_file_identifier(file))
             continue
         }
 
@@ -844,12 +852,13 @@ register_texture_from_raylib_image :: proc(resource_id: string, raylib_image: ^r
     rl.SetTextureWrap(raylib_texture, rl.TextureWrap(wrap))
 
     entry := Texture {
-        texture     = raylib_texture,
-        width       = int(raylib_texture.width),
-        height      = int(raylib_texture.height),
-        filter      = filter,
-        wrap        = wrap,
-        has_mipmaps = has_mipmaps,
+        texture      = raylib_texture,
+        width        = int(raylib_texture.width),
+        height       = int(raylib_texture.height),
+        filter       = filter,
+        wrap         = wrap,
+        has_mipmaps  = has_mipmaps,
+        owns_texture = true,
     }
 
     texture_hash := register_resource_id(resource_id)
@@ -907,6 +916,8 @@ draw_texture_tiled_grid :: proc(entry: ^Texture, source: Rectangle, destination:
 @(private = "file")
 emit_textured_quad_2d :: #force_inline proc(texture_id: u32, vertices: [4]Vector2, uvs: [4]Vector2, tint: Colour) {
     rlgl.SetTexture(texture_id)
+    // FIXME: CheckRenderBatchLimit returns bool
+    // Changed pending upstream to Odin: https://github.com/odin-lang/Odin/pull/8916
     if rlgl.CheckRenderBatchLimit(4) == 1 {
         rlgl.SetTexture(texture_id)
     }
@@ -925,6 +936,8 @@ emit_textured_quad_2d :: #force_inline proc(texture_id: u32, vertices: [4]Vector
 @(private = "file")
 emit_textured_quad_3d :: #force_inline proc(texture_id: u32, vertices: [4]Vector3, uvs: [4]Vector2, tint: Colour, normal: Vector3) {
     rlgl.SetTexture(texture_id)
+    // FIXME: CheckRenderBatchLimit returns bool
+    // Changed pending upstream to Odin: https://github.com/odin-lang/Odin/pull/8916
     if rlgl.CheckRenderBatchLimit(4) == 1 {
         rlgl.SetTexture(texture_id)
     }
@@ -944,6 +957,8 @@ emit_textured_quad_3d :: #force_inline proc(texture_id: u32, vertices: [4]Vector
 @(private = "file")
 emit_textured_triangle_3d :: #force_inline proc(texture_id: u32, vertices: [3]Vector3, uvs: [3]Vector2, tint: Colour, normal: Vector3) {
     rlgl.SetTexture(texture_id)
+    // FIXME: CheckRenderBatchLimit returns bool
+    // Changed pending upstream to Odin: https://github.com/odin-lang/Odin/pull/8916
     if rlgl.CheckRenderBatchLimit(3) == 1 {
         rlgl.SetTexture(texture_id)
     }
@@ -966,6 +981,8 @@ emit_textured_polygon_3d :: proc(texture_id: u32, vertices: []Vector3, uvs: []Ve
     vertex_count := i32(triangle_count * 3)
 
     rlgl.SetTexture(texture_id)
+    // FIXME: CheckRenderBatchLimit returns bool
+    // Changed pending upstream to Odin: https://github.com/odin-lang/Odin/pull/8916
     if rlgl.CheckRenderBatchLimit(vertex_count) == 1 {
         rlgl.SetTexture(texture_id)
     }
@@ -994,4 +1011,78 @@ emit_textured_polygon_3d :: proc(texture_id: u32, vertices: []Vector3, uvs: []Ve
     }
 
     rlgl.End()
+}
+
+@(private)
+texture_register_external :: proc(resource_id: string, raylib_texture: rl.Texture2D, filter: Texture_Filter, wrap: Texture_Wrap, owns_texture: bool = false) -> Texture_Handle {
+    if !_texture_manager.is_initialised || !rl.IsTextureValid(raylib_texture) {
+        return {}
+    }
+
+    entry := Texture {
+        texture      = raylib_texture,
+        width        = int(raylib_texture.width),
+        height       = int(raylib_texture.height),
+        filter       = filter,
+        wrap         = wrap,
+        has_mipmaps  = raylib_texture.mipmaps > 1,
+        owns_texture = owns_texture,
+    }
+
+    if len(resource_id) > 0 {
+        texture_hash := register_resource_id(resource_id)
+        return registry_register(&_texture_manager.registry, texture_hash, entry)
+    }
+
+    return registry_register_anonymous(&_texture_manager.registry, entry)
+}
+
+// TODO: Move to own module
+image_load_from_bytes :: proc(raw_bytes: []u8, file_extension: string = "", allocator: mem.Allocator = context.temp_allocator) -> (image: Image_Data, success: bool) {
+    if len(raw_bytes) == 0 {
+        return {}, false
+    }
+
+    width, height, rgba_pixels, decoded_success := decode_image_bytes_to_rgba(raw_bytes, file_extension, allocator)
+    if !decoded_success {
+        return {}, false
+    }
+
+    return Image_Data{width = width, height = height, pixels = rgba_pixels}, true
+}
+
+image_load_from_vfs :: proc(resource_id: string, allocator: mem.Allocator = context.temp_allocator) -> (image: Image_Data, success: bool) {
+    raw_bytes, read_success := vfs_read_bytes(resource_id, context.temp_allocator)
+    if !read_success || len(raw_bytes) == 0 {
+        return {}, false
+    }
+
+    return image_load_from_bytes(raw_bytes, filepath.ext(resource_id), allocator)
+}
+
+image_get_pixel :: #force_inline proc(image: Image_Data, x, y: int) -> Colour {
+    if x < 0 || x >= image.width || y < 0 || y >= image.height {
+        return BLANK
+    }
+
+    offset := (y * image.width + x) * 4
+    if offset + 3 >= len(image.pixels) {
+        return BLANK
+    }
+
+    return Colour{image.pixels[offset + 0], image.pixels[offset + 1], image.pixels[offset + 2], image.pixels[offset + 3]}
+}
+
+image_destroy :: proc(image: ^Image_Data, allocator: mem.Allocator = context.temp_allocator) {
+    if image == nil {
+        return
+    }
+
+    if image.pixels != nil {
+        delete(image.pixels, allocator)
+        image.pixels = nil
+    }
+
+    image.width = 0
+    image.height = 0
 }

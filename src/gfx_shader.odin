@@ -1,6 +1,5 @@
 package slate
 
-import "core:encoding/json"
 import "core:fmt"
 import "core:math/linalg"
 import "core:mem"
@@ -257,6 +256,56 @@ shader_set_texture :: proc(handle: Shader_Handle, uniform_name: string, texture_
     }
 }
 
+shader_set_float_array :: proc(handle: Shader_Handle, uniform_name: string, values: []f32) {
+    if len(values) == 0 {
+        return
+    }
+
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        rl.SetShaderValueV(raylib_shader, location, raw_data(values), .FLOAT, i32(len(values)))
+    }
+}
+
+shader_set_integer_array :: proc(handle: Shader_Handle, uniform_name: string, values: []i32) {
+    if len(values) == 0 {
+        return
+    }
+
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        rl.SetShaderValueV(raylib_shader, location, raw_data(values), .INT, i32(len(values)))
+    }
+}
+
+shader_set_vector2_array :: proc(handle: Shader_Handle, uniform_name: string, values: []Vector2) {
+    if len(values) == 0 {
+        return
+    }
+
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        rl.SetShaderValueV(raylib_shader, location, raw_data(values), .VEC2, i32(len(values)))
+    }
+}
+
+shader_set_vector3_array :: proc(handle: Shader_Handle, uniform_name: string, values: []Vector3) {
+    if len(values) == 0 {
+        return
+    }
+
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        rl.SetShaderValueV(raylib_shader, location, raw_data(values), .VEC3, i32(len(values)))
+    }
+}
+
+shader_set_vector4_array :: proc(handle: Shader_Handle, uniform_name: string, values: []Vector4) {
+    if len(values) == 0 {
+        return
+    }
+
+    if raylib_shader, location, found := resolve_shader_uniform(handle, uniform_name); found {
+        rl.SetShaderValueV(raylib_shader, location, raw_data(values), .VEC4, i32(len(values)))
+    }
+}
+
 // =============================================================================
 // Scene Lighting & Fog Management
 // =============================================================================
@@ -361,8 +410,8 @@ shader_loader :: proc(files: []VFS_File) {
         }
 
         manifest: Shader_Manifest_JSON
-        if unmarshal_error := json.unmarshal(metadata_bytes, &manifest, allocator = context.temp_allocator); unmarshal_error != nil {
-            log.errorf("Unmarshal failed for '%s': %v", vfs_file_identifier(file), unmarshal_error)
+        if !vfs_unmarshal_json(metadata_bytes, &manifest) {
+            log.errorf("Unmarshal failed for '%s'", vfs_file_identifier(file))
 
             continue
         }

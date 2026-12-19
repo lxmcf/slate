@@ -5,6 +5,7 @@ import "core:math/linalg"
 import "core:math/rand"
 
 import rl "vendor:raylib"
+import "vendor:raylib/rlgl"
 
 import "log"
 
@@ -30,6 +31,8 @@ Camera :: struct {
     target:                 Vector3,
     up:                     Vector3,
     field_of_view_y:        f32,
+    near_plane:             f32,
+    far_plane:              f32,
     projection:             Camera_Projection,
     mode:                   Camera_Mode,
     move_speed:             f32,
@@ -463,7 +466,9 @@ camera_get_raylib_camera :: proc(handle: Camera_Handle = {}) -> (raylib_camera: 
 }
 
 begin_camera :: proc(handle: Camera_Handle = {}) {
-    if raylib_camera, exists := camera_get_raylib_camera(handle); exists {
+    if camera, exists := resolve_camera(handle); exists {
+        rlgl.SetClipPlanes(f64(camera.near_plane), f64(camera.far_plane))
+        raylib_camera := to_raylib_camera(camera)
         _camera_manager.is_rendering = true
         rl.BeginMode3D(raylib_camera)
     }
@@ -632,6 +637,134 @@ camera_get_fov :: proc(handle: Camera_Handle = {}) -> f32 {
     return 60.0
 }
 
+camera_set_mode_by_handle :: proc(handle: Camera_Handle, mode: Camera_Mode) {
+    if camera, exists := registry_get(&_camera_manager.registry, handle); exists {
+        camera.mode = mode
+        camera_sync_angles(camera)
+    }
+}
+
+camera_set_mode_active :: proc(mode: Camera_Mode) {
+    camera_set_mode_by_handle(_camera_manager.active_camera, mode)
+}
+
+camera_set_mode :: proc {
+    camera_set_mode_by_handle,
+    camera_set_mode_active,
+}
+
+camera_get_mode :: proc(handle: Camera_Handle = {}) -> Camera_Mode {
+    if camera, exists := resolve_camera(handle); exists {
+        return camera.mode
+    }
+
+    return .Custom
+}
+
+camera_set_controls_enabled_by_handle :: proc(handle: Camera_Handle, enabled: bool) {
+    if camera, exists := registry_get(&_camera_manager.registry, handle); exists {
+        camera.enable_controls = enabled
+    }
+}
+
+camera_set_controls_enabled_active :: proc(enabled: bool) {
+    camera_set_controls_enabled_by_handle(_camera_manager.active_camera, enabled)
+}
+
+camera_set_controls_enabled :: proc {
+    camera_set_controls_enabled_by_handle,
+    camera_set_controls_enabled_active,
+}
+
+camera_is_controls_enabled :: proc(handle: Camera_Handle = {}) -> bool {
+    if camera, exists := resolve_camera(handle); exists {
+        return camera.enable_controls
+    }
+
+    return false
+}
+
+camera_set_clip_planes_by_handle :: proc(handle: Camera_Handle, near_plane: f32, far_plane: f32) {
+    if camera, exists := registry_get(&_camera_manager.registry, handle); exists {
+        clamped_near := max(0.001, near_plane)
+        camera.near_plane = clamped_near
+        camera.far_plane = max(clamped_near + 0.1, far_plane)
+    }
+}
+
+camera_set_clip_planes_active :: proc(near_plane: f32, far_plane: f32) {
+    camera_set_clip_planes_by_handle(_camera_manager.active_camera, near_plane, far_plane)
+}
+
+camera_set_clip_planes :: proc {
+    camera_set_clip_planes_by_handle,
+    camera_set_clip_planes_active,
+}
+
+camera_get_clip_planes :: proc(handle: Camera_Handle = {}) -> (near_plane: f32, far_plane: f32) {
+    if camera, exists := resolve_camera(handle); exists {
+        return camera.near_plane, camera.far_plane
+    }
+
+    return 0.05, 1000.0
+}
+
+@(private = "file")
+make_plane :: #force_inline proc(normal: Vector3, point_on_plane: Vector3) -> Vector4 {
+    unit_normal := linalg.normalize(normal)
+    return Vector4{unit_normal.x, unit_normal.y, unit_normal.z, -linalg.dot(unit_normal, point_on_plane)}
+}
+
+camera_get_frustum :: proc(handle: Camera_Handle = {}) -> Frustum {
+    camera, exists := resolve_camera(handle)
+    if !exists {
+        return {}
+    }
+
+    raylib_camera := to_raylib_camera(camera)
+    position := raylib_camera.position
+    forward := safe_normalise_vector3(raylib_camera.target - position, {0.0, 0.0, -1.0})
+    right := safe_normalise_vector3(linalg.cross(forward, raylib_camera.up), {1.0, 0.0, 0.0})
+    up := linalg.normalize(linalg.cross(right, forward))
+
+    viewport_width, viewport_height := get_window_render_size()
+    if canvas_is_rendering() {
+        virtual_width, virtual_height := canvas_get_dimensions()
+        if virtual_width > 0 && virtual_height > 0 {
+            viewport_width = f32(virtual_width)
+            viewport_height = f32(virtual_height)
+        }
+    }
+
+    aspect_ratio := viewport_height > 0.0 ? (viewport_width / viewport_height) : (16.0 / 9.0)
+    near_plane := camera.near_plane
+    far_plane := camera.far_plane
+
+    frustum: Frustum
+    frustum.planes[0] = make_plane(forward, position + forward * near_plane)
+    frustum.planes[1] = make_plane(-forward, position + forward * far_plane)
+
+    if camera.projection == .Perspective {
+        half_vertical := math.tan(camera.field_of_view_y * 0.5 * math.RAD_PER_DEG)
+        half_horizontal := half_vertical * aspect_ratio
+
+        frustum.planes[2] = make_plane(linalg.cross(forward - right * half_horizontal, up), position)
+        frustum.planes[3] = make_plane(linalg.cross(up, forward + right * half_horizontal), position)
+        frustum.planes[4] = make_plane(linalg.cross(right, forward - up * half_vertical), position)
+        frustum.planes[5] = make_plane(linalg.cross(forward + up * half_vertical, right), position)
+    } else {
+        half_height := camera.field_of_view_y * 0.5
+        half_width := half_height * aspect_ratio
+
+        frustum.planes[2] = make_plane(right, position - right * half_width)
+        frustum.planes[3] = make_plane(-right, position + right * half_width)
+        frustum.planes[4] = make_plane(up, position - up * half_height)
+        frustum.planes[5] = make_plane(-up, position + up * half_height)
+    }
+
+    return frustum
+}
+
 // =============================================================================
 // Private Helpers
 // =============================================================================
@@ -651,6 +784,8 @@ make_camera_struct :: proc(position: Vector3, target: Vector3, field_of_view_y: 
         desired_target         = target,
         up                     = {0.0, 1.0, 0.0},
         field_of_view_y        = field_of_view_y,
+        near_plane             = 0.05,
+        far_plane              = 1000.0,
         projection             = projection,
         mode                   = mode,
         move_speed             = 10.0,

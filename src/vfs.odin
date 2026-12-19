@@ -5,6 +5,7 @@ import arc "core:archive"
 import _ "core:archive/sevenz"
 import _ "core:archive/tar"
 import _ "core:archive/zip"
+import "core:encoding/json"
 import "core:fmt"
 import "core:mem"
 import vmem "core:mem/virtual"
@@ -365,7 +366,6 @@ vfs_register_record :: proc(domain: VFS_Domain, category, namespace, name, item_
         id_hash       = resource_hash(namespace, item_path),
     }
 
-
     file_identifier: u32
     if existing_identifier, exists := _vfs_manager.key_to_id[exact_key]; exists {
         file_identifier = existing_identifier
@@ -696,7 +696,7 @@ vfs_get_file_by_index :: proc(index: int) -> (file: VFS_File, exists: bool) {
 }
 
 // =============================================================================
-// Reading & Existence
+// Reading, JSON Unmarshalling & Existence
 // =============================================================================
 
 vfs_file_read_bytes :: proc(file: VFS_File, allocator := context.temp_allocator) -> ([]u8, bool) {
@@ -793,6 +793,29 @@ vfs_read_text :: proc {
     vfs_read_text_by_id,
     vfs_read_text_in_domain,
     vfs_file_read_text,
+}
+
+vfs_unmarshal_json_bytes :: proc(raw_bytes: []u8, target: ^$T, allocator := context.temp_allocator) -> bool {
+    if len(raw_bytes) == 0 || target == nil {
+        return false
+    }
+
+    unmarshal_error := json.unmarshal(raw_bytes, target, spec = .JSON5, allocator = allocator)
+    return unmarshal_error == nil
+}
+
+vfs_unmarshal_json_file :: proc(file: VFS_File, target: ^$T, allocator := context.temp_allocator) -> bool {
+    raw_bytes, read_success := vfs_read_bytes(file, context.temp_allocator)
+    if !read_success {
+        return false
+    }
+
+    return vfs_unmarshal_json_bytes(raw_bytes, target, allocator)
+}
+
+vfs_unmarshal_json :: proc {
+    vfs_unmarshal_json_bytes,
+    vfs_unmarshal_json_file,
 }
 
 vfs_exists_by_id :: proc(resource_id: string) -> bool {

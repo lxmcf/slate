@@ -1,6 +1,5 @@
 package slate
 
-import "core:encoding/json"
 import "core:math"
 import "core:mem"
 import "core:slice"
@@ -714,8 +713,8 @@ font_loader :: proc(files: []VFS_File) {
         }
 
         descriptor: Font_Data_JSON
-        if unmarshal_error := json.unmarshal(metadata_bytes, &descriptor, allocator = context.temp_allocator); unmarshal_error != nil {
-            log.errorf("Failed to parse JSON for '%s': %v", vfs_file_identifier(file), unmarshal_error)
+        if !vfs_unmarshal_json(metadata_bytes, &descriptor) {
+            log.errorf("Failed to parse JSON for '%s'", vfs_file_identifier(file))
             continue
         }
 

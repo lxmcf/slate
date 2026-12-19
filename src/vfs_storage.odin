@@ -145,8 +145,39 @@ storage_write_bytes :: proc(relative_path: string, bytes: []u8) -> Storage_Error
     return os.write_entire_file(full_path, bytes)
 }
 
+storage_write_bytes_atomic :: proc(relative_path: string, bytes: []u8) -> Storage_Error {
+    full_path, path_error := storage_resolve_path(relative_path)
+    if path_error != nil {
+        return path_error
+    }
+
+    parent_directory := filepath.dir(full_path)
+    if !os.exists(parent_directory) {
+        if make_directory_error := os.make_directory_all(parent_directory); make_directory_error != nil {
+            log.errorf("Failed to create directories for '%s': %v", full_path, make_directory_error)
+            return make_directory_error
+        }
+    }
+
+    temporary_path := fmt.tprintf("%s.tmp", full_path)
+    if write_error := os.write_entire_file(temporary_path, bytes); write_error != nil {
+        return write_error
+    }
+
+    if rename_error := os.rename(temporary_path, full_path); rename_error != nil {
+        _ = os.remove(temporary_path)
+        return rename_error
+    }
+
+    return nil
+}
+
 storage_write_text :: proc(relative_path: string, content: string) -> Storage_Error {
     return storage_write_bytes(relative_path, transmute([]u8)content)
+}
+
+storage_write_text_atomic :: proc(relative_path: string, content: string) -> Storage_Error {
+    return storage_write_bytes_atomic(relative_path, transmute([]u8)content)
 }
 
 storage_read_bytes :: proc(relative_path: string, allocator := context.allocator) -> ([]u8, Storage_Error) {
@@ -191,6 +222,20 @@ storage_write_json :: proc(relative_path: string, value: any, pretty: bool = tru
     return storage_write_bytes(relative_path, json_bytes)
 }
 
+storage_write_json_atomic :: proc(relative_path: string, value: any, pretty: bool = true) -> Storage_Error {
+    marshal_options := json.Marshal_Options {
+        pretty = pretty,
+    }
+
+    json_bytes, marshal_error := json.marshal(value, marshal_options, context.temp_allocator)
+    if marshal_error != nil {
+        log.errorf("JSON serialisation failed for '%s': %v", relative_path, marshal_error)
+        return marshal_error
+    }
+
+    return storage_write_bytes_atomic(relative_path, json_bytes)
+}
+
 storage_read_json :: proc(relative_path: string, target_pointer: ^$T, allocator := context.allocator) -> Storage_Error {
     json_bytes, read_error := storage_read_bytes(relative_path, context.temp_allocator)
     if read_error != nil {
@@ -219,6 +264,36 @@ storage_exists :: proc(relative_path: string) -> bool {
     return os.exists(full_path)
 }
 
+storage_is_directory :: proc(relative_path: string) -> bool {
+    full_path, path_error := storage_resolve_path(relative_path)
+    if path_error != nil {
+        return false
+    }
+
+    return os.is_dir(full_path)
+}
+
+storage_rename :: proc(old_relative_path: string, new_relative_path: string) -> Storage_Error {
+    old_full_path, old_error := storage_resolve_path(old_relative_path)
+    if old_error != nil {
+        return old_error
+    }
+
+    new_full_path, new_error := storage_resolve_path(new_relative_path)
+    if new_error != nil {
+        return new_error
+    }
+
+    parent_directory := filepath.dir(new_full_path)
+    if !os.exists(parent_directory) {
+        if make_directory_error := os.make_directory_all(parent_directory); make_directory_error != nil {
+            return make_directory_error
+        }
+    }
+
+    return os.rename(old_full_path, new_full_path)
+}
+
 storage_delete :: proc(relative_path: string) -> Storage_Error {
     full_path, path_error := storage_resolve_path(relative_path)
     if path_error != nil {
@@ -226,6 +301,24 @@ storage_delete :: proc(relative_path: string) -> Storage_Error {
     }
 
     return os.remove(full_path)
+}
+
+storage_delete_directory :: proc(relative_path: string) -> Storage_Error {
+    full_path, path_error := storage_resolve_path(relative_path)
+    if path_error != nil {
+        return path_error
+    }
+
+    if full_path == _storage_manager.root_path {
+        log.error("Refused to delete persistent storage root directory")
+        return Path_Traversal_Error.Invalid_Path
+    }
+
+    if !os.exists(full_path) {
+        return nil
+    }
+
+    return os.remove_all(full_path)
 }
 
 storage_list :: proc(subfolder_path: string = "", filter_extension: string = "", allocator: mem.Allocator = context.temp_allocator) -> (files: []string, error: Storage_Error) {
@@ -259,6 +352,37 @@ storage_list :: proc(subfolder_path: string = "", filter_extension: string = "",
             append(&results, strings.clone(clean_relative_match, allocator))
         } else {
             append(&results, strings.clone(match, allocator))
+        }
+    }
+
+    return results[:], nil
+}
+
+storage_list_directories :: proc(subfolder_path: string = "", allocator: mem.Allocator = context.temp_allocator) -> (directories: []string, error: Storage_Error) {
+    full_path, path_error := storage_resolve_path(subfolder_path)
+    if path_error != nil {
+        return nil, path_error
+    }
+
+    if !os.exists(full_path) || !os.is_dir(full_path) {
+        return nil, nil
+    }
+
+    directory_handle, open_error := os.open(full_path)
+    if open_error != nil {
+        return nil, open_error
+    }
+    defer os.close(directory_handle)
+
+    entries, read_error := os.read_dir(directory_handle, -1, context.temp_allocator)
+    if read_error != nil {
+        return nil, read_error
+    }
+
+    results := make([dynamic]string, 0, len(entries), allocator)
+    for entry in entries {
+        if entry.type == .Directory {
+            append(&results, strings.clone(entry.name, allocator))
         }
     }
 

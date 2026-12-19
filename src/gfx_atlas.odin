@@ -77,6 +77,7 @@ _atlas_manager: struct {
     page_size:       int,
     filter:          Atlas_Filter,
     pages:           [dynamic]rl.Texture2D,
+    page_handles:    [dynamic]Texture_Handle,
     shapes_page:     int,
     shapes_rect:     Rectangle,
     staging_images:  map[Resource_Hash]Atlas_Image,
@@ -98,6 +99,7 @@ atlas_init :: proc(page_size := DEFAULT_ATLAS_PAGE_SIZE, allocator := context.al
     _atlas_manager.allocator = allocator
     _atlas_manager.page_size = max(page_size, DEFAULT_ATLAS_PAGE_SIZE)
     _atlas_manager.pages = make([dynamic]rl.Texture2D, allocator)
+    _atlas_manager.page_handles = make([dynamic]Texture_Handle, allocator)
     _atlas_manager.staging_images = make(map[Resource_Hash]Atlas_Image, 64, allocator)
     _atlas_manager.staging_batches = make(map[Resource_Hash]Atlas_Batch_Target, 16, allocator)
     _atlas_manager.staging_items = make([dynamic]Atlas_Item, allocator)
@@ -118,6 +120,10 @@ atlas_shutdown :: proc() {
         }
     }
     delete(_atlas_manager.pages)
+    delete(_atlas_manager.page_handles)
+
+    _atlas_manager.pages = nil
+    _atlas_manager.page_handles = nil
 
     atlas_free_staging()
     _atlas_manager.is_initialised = false
@@ -214,7 +220,7 @@ atlas_stage_sheet_frames :: proc(image_hash: Resource_Hash, frames: []^Rectangle
 }
 
 // =============================================================================
-// Texture Filter & Access
+// Atlas Page Info
 // =============================================================================
 
 atlas_set_filter :: proc(filter: Atlas_Filter) {
@@ -241,6 +247,28 @@ atlas_get_filter :: #force_inline proc() -> Atlas_Filter {
 atlas_get_page_texture :: #force_inline proc(page_index: int) -> (texture: rl.Texture2D, exists: bool) {
     if page_index >= 0 && page_index < len(_atlas_manager.pages) {
         return _atlas_manager.pages[page_index], true
+    }
+
+    return {}, false
+}
+
+atlas_get_page_count :: #force_inline proc() -> int {
+    return len(_atlas_manager.pages)
+}
+
+atlas_get_page_size :: #force_inline proc(page_index: int) -> (width: int, height: int) {
+    if page_index >= 0 && page_index < len(_atlas_manager.pages) {
+        page := _atlas_manager.pages[page_index]
+        return int(page.width), int(page.height)
+    }
+
+    return 0, 0
+}
+
+atlas_get_page_texture_handle :: #force_inline proc(page_index: int) -> (handle: Texture_Handle, exists: bool) #optional_ok {
+    if page_index >= 0 && page_index < len(_atlas_manager.page_handles) {
+        candidate := _atlas_manager.page_handles[page_index]
+        return candidate, texture_is_valid(candidate)
     }
 
     return {}, false
@@ -482,6 +510,7 @@ generate_gpu_pages :: proc() {
 
     half_padding := ATLAS_PADDING / 2
     shapes_packed_this_pass := false
+    identifier_buffer: [64]u8
 
     for page_index in 0 ..< total_pages {
         max_width, max_height: int
@@ -578,6 +607,11 @@ generate_gpu_pages :: proc() {
         rl.SetTextureFilter(baked_texture, raylib_filter)
 
         append(&_atlas_manager.pages, baked_texture)
+
+        texture_filter: Texture_Filter = (_atlas_manager.filter == .Point) ? .Point : .Bilinear
+        page_resource_id := buffer_format_string(&identifier_buffer, ENGINE_NAMESPACE + ":atlas_page_%d", actual_page)
+        page_handle := texture_register_external(page_resource_id, baked_texture, texture_filter, .Clamp, owns_texture = false)
+        append(&_atlas_manager.page_handles, page_handle)
     }
 
     if shapes_packed_this_pass {

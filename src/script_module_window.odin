@@ -197,6 +197,21 @@ lua_window_is_always_on_top :: proc "c" (L: ^lua.State) -> i32 {
 }
 
 @(private = "file")
+lua_window_set_vsync :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+    set_window_vsync(lua_argument_boolean(L, 1, true))
+
+    return 0
+}
+
+@(private = "file")
+lua_window_is_vsync :: proc "c" (L: ^lua.State) -> i32 {
+    context = runtime.default_context()
+
+    return lua_return_boolean(L, is_window_vsync())
+}
+
+@(private = "file")
 lua_window_set_minimum_size :: proc "c" (L: ^lua.State) -> i32 {
     context = runtime.default_context()
     set_window_minimum_size(lua_argument_integer(L, 1), lua_argument_integer(L, 2))
@@ -265,6 +280,8 @@ MODULE_WINDOW_FUNCTIONS := [?]Lua_Function {
     {"is_frameless", lua_window_is_frameless},
     {"set_always_on_top", lua_window_set_always_on_top},
     {"is_always_on_top", lua_window_is_always_on_top},
+    {"set_vsync", lua_window_set_vsync},
+    {"is_vsync", lua_window_is_vsync},
     {"set_minimum_size", lua_window_set_minimum_size},
     {"set_maximum_size", lua_window_set_maximum_size},
     {"get_logical_size", lua_window_get_logical_size},

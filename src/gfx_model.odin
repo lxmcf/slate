@@ -1,6 +1,5 @@
 package slate
 
-import "core:encoding/json"
 import "core:math"
 import "core:path/filepath"
 import "core:slice"
@@ -10,7 +9,6 @@ import "core:strings"
 import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
 
-
 import "log"
 
 // =============================================================================
@@ -19,6 +17,21 @@ import "log"
 
 @(private = "file")
 DEFAULT_MODEL_ANIMATION_FPS :: 30.0
+
+@(private = "file")
+RL_MESH_BUFFER_POSITION :: 0
+
+@(private = "file")
+RL_MESH_BUFFER_TEXCOORD :: 1
+
+@(private = "file")
+RL_MESH_BUFFER_NORMAL :: 2
+
+@(private = "file")
+RL_MESH_BUFFER_COLOUR :: 3
+
+@(private = "file")
+RL_MESH_BUFFER_INDICES :: 6
 
 // =============================================================================
 // Types & Handles
@@ -55,6 +68,7 @@ Model_Asset :: struct {
     bounds:             Bounding_Box,
     override_textures:  [dynamic]rl.Texture2D,
     shared_texture_ids: [dynamic]u32,
+    mesh_capacities:    [dynamic]Mesh_Buffer_Capacity,
     applied_pose:       Applied_Animation_Pose,
 }
 
@@ -73,6 +87,24 @@ Model_Animator :: struct {
     blend_from_time:  f32,
     blend_timer:      f32,
     blend_duration:   f32,
+}
+
+Mesh_Data :: struct {
+    positions: []Vector3,
+    uvs:       []Vector2,
+    normals:   []Vector3,
+    colours:   []Colour,
+    indices:   []u16,
+}
+
+@(private = "file")
+Mesh_Buffer_Capacity :: struct {
+    vertex_capacity: int,
+    index_capacity:  int,
+    has_uvs:         bool,
+    has_normals:     bool,
+    has_colours:     bool,
+    has_indices:     bool,
 }
 
 // =============================================================================
@@ -152,6 +184,11 @@ model_destroy :: proc(model_asset: ^Model_Asset) {
         model_asset.override_textures = nil
     }
 
+    if model_asset.mesh_capacities != nil {
+        delete(model_asset.mesh_capacities)
+        model_asset.mesh_capacities = nil
+    }
+
     if model_asset.model.meshCount > 0 || model_asset.model.materialCount > 0 {
         // Shaders assigned to models are owned by SHADER_SUBSYSTEM; reset to Raylib's
         // default shader ID so UnloadModel does not double-free shared shader programmes.
@@ -211,8 +248,118 @@ model_create_from_mesh :: proc(resource_id: string, mesh: rl.Mesh, unlit: bool =
         bounds = Bounding_Box{minimum = raylib_bounding_box.min, maximum = raylib_bounding_box.max},
     }
 
-    model_hash := register_resource_id(resource_id)
-    return registry_register(&_model_manager.registry, model_hash, asset)
+    if len(resource_id) > 0 {
+        model_hash := register_resource_id(resource_id)
+        return registry_register(&_model_manager.registry, model_hash, asset)
+    }
+
+    return registry_register_anonymous(&_model_manager.registry, asset)
+}
+
+model_create_from_data :: proc(data: Mesh_Data, resource_id: string = "", unlit: bool = false, is_dynamic: bool = false) -> Model_Handle {
+    raylib_mesh, capacity, build_success := build_and_upload_raylib_mesh(data, is_dynamic)
+    if !build_success {
+        return {}
+    }
+
+    handle := model_create_from_mesh(resource_id, raylib_mesh, unlit)
+    if handle.generation == 0 {
+        rl.UnloadMesh(raylib_mesh)
+        return {}
+    }
+
+    if model_asset, exists := registry_get(&_model_manager.registry, handle); exists {
+        append(&model_asset.mesh_capacities, capacity)
+    }
+
+    return handle
+}
+
+model_update_mesh :: proc(handle: Model_Handle, mesh_index: int, data: Mesh_Data, is_dynamic: bool = true) -> bool {
+    model_asset, exists := registry_get(&_model_manager.registry, handle)
+    if !exists || mesh_index < 0 || mesh_index >= int(model_asset.model.meshCount) {
+        return false
+    }
+
+    mesh := &model_asset.model.meshes[mesh_index]
+    vertex_count := len(data.positions)
+    index_count := len(data.indices)
+
+    if vertex_count == 0 {
+        mesh.vertexCount = 0
+        mesh.triangleCount = 0
+        model_asset.bounds = {}
+        return true
+    }
+
+    for len(model_asset.mesh_capacities) < int(model_asset.model.meshCount) {
+        existing_mesh := &model_asset.model.meshes[len(model_asset.mesh_capacities)]
+        existing_index_count := existing_mesh.indices != nil ? int(existing_mesh.triangleCount) * 3 : 0
+        append(
+            &model_asset.mesh_capacities,
+            Mesh_Buffer_Capacity {
+                vertex_capacity = int(existing_mesh.vertexCount),
+                index_capacity = existing_index_count,
+                has_uvs = existing_mesh.texcoords != nil,
+                has_normals = existing_mesh.normals != nil,
+                has_colours = existing_mesh.colors != nil,
+                has_indices = existing_mesh.indices != nil,
+            },
+        )
+    }
+
+    capacity := &model_asset.mesh_capacities[mesh_index]
+    has_uvs := len(data.uvs) == vertex_count
+    has_normals := len(data.normals) == vertex_count
+    has_colours := len(data.colours) == vertex_count
+    has_indices := index_count > 0
+
+    can_reuse_buffers :=
+        mesh.vaoId > 0 &&
+        vertex_count <= capacity.vertex_capacity &&
+        index_count <= capacity.index_capacity &&
+        has_uvs == capacity.has_uvs &&
+        has_normals == capacity.has_normals &&
+        has_colours == capacity.has_colours &&
+        has_indices == capacity.has_indices
+
+    if can_reuse_buffers {
+        mesh.vertexCount = i32(vertex_count)
+        mesh.triangleCount = has_indices ? i32(index_count / 3) : i32(vertex_count / 3)
+
+        populate_raylib_mesh_buffers(mesh, data)
+
+        rl.UpdateMeshBuffer(mesh^, RL_MESH_BUFFER_POSITION, raw_data(data.positions), i32(vertex_count * size_of(Vector3)), 0)
+        if has_uvs {
+            rl.UpdateMeshBuffer(mesh^, RL_MESH_BUFFER_TEXCOORD, raw_data(data.uvs), i32(vertex_count * size_of(Vector2)), 0)
+        }
+        if has_normals {
+            rl.UpdateMeshBuffer(mesh^, RL_MESH_BUFFER_NORMAL, raw_data(data.normals), i32(vertex_count * size_of(Vector3)), 0)
+        }
+        if has_colours {
+            rl.UpdateMeshBuffer(mesh^, RL_MESH_BUFFER_COLOUR, raw_data(data.colours), i32(vertex_count * size_of(Colour)), 0)
+        }
+        if has_indices && mesh.vboId != nil && mesh.vboId[RL_MESH_BUFFER_INDICES] > 0 {
+            rlgl.UpdateVertexBufferElements(mesh.vboId[RL_MESH_BUFFER_INDICES], raw_data(data.indices), i32(index_count * size_of(u16)), 0)
+        }
+    } else {
+        new_mesh, new_capacity, build_success := build_and_upload_raylib_mesh(data, is_dynamic)
+        if !build_success {
+            return false
+        }
+
+        rl.UnloadMesh(mesh^)
+        mesh^ = new_mesh
+        capacity^ = new_capacity
+    }
+
+    raylib_bounding_box := rl.GetModelBoundingBox(model_asset.model)
+    model_asset.bounds = Bounding_Box {
+        minimum = raylib_bounding_box.min,
+        maximum = raylib_bounding_box.max,
+    }
+
+    return true
 }
 
 model_create_cube :: proc(resource_id: string, width: f32 = 1.0, height: f32 = 1.0, length: f32 = 1.0, unlit: bool = false) -> Model_Handle {
@@ -401,6 +548,15 @@ model_set_material_shader :: proc(handle: Model_Handle, material_index: int, sha
     }
 
     model_asset.model.materials[material_index].shader = raylib_shader
+}
+
+model_set_material_atlas_page :: proc(handle: Model_Handle, material_index: int, page_index: int, map_type: Material_Map = .Albedo) -> bool {
+    texture_handle, found := atlas_get_page_texture_handle(page_index)
+    if !found {
+        return false
+    }
+
+    return model_set_material_texture_by_handle(handle, material_index, texture_handle, map_type)
 }
 
 model_set_mesh_material :: proc(handle: Model_Handle, mesh_index: int, material_index: int) {
@@ -908,8 +1064,8 @@ model_loader :: proc(files: []VFS_File) {
         manifest.scale = 1.0
         manifest.animation_fps = DEFAULT_MODEL_ANIMATION_FPS
 
-        if unmarshal_error := json.unmarshal(raw_bytes, &manifest, allocator = context.temp_allocator); unmarshal_error != nil {
-            log.errorf("Failed to parse JSON for '%s': %v", vfs_file_identifier(file), unmarshal_error)
+        if !vfs_unmarshal_json(raw_bytes, &manifest) {
+            log.errorf("Failed to parse JSON for '%s'", vfs_file_identifier(file))
             continue
         }
 
@@ -1308,4 +1464,80 @@ apply_animator_pose :: proc(model_asset: ^Model_Asset, animator: ^Model_Animator
     } else {
         apply_animation_pose_impl(model_asset, animator.animation_index, frame_b)
     }
+}
+
+@(private = "file")
+populate_raylib_mesh_buffers :: proc(mesh: ^rl.Mesh, data: Mesh_Data) {
+    vertex_count := len(data.positions)
+    index_count := len(data.indices)
+
+    if vertex_count > 0 && mesh.vertices != nil {
+        copy(slice.from_ptr(cast([^]Vector3)mesh.vertices, vertex_count), data.positions)
+    }
+
+    if len(data.uvs) == vertex_count && mesh.texcoords != nil {
+        copy(slice.from_ptr(cast([^]Vector2)mesh.texcoords, vertex_count), data.uvs)
+    }
+
+    if len(data.normals) == vertex_count && mesh.normals != nil {
+        copy(slice.from_ptr(cast([^]Vector3)mesh.normals, vertex_count), data.normals)
+    }
+
+    if len(data.colours) == vertex_count && mesh.colors != nil {
+        copy(slice.from_ptr(cast([^]Colour)mesh.colors, vertex_count), data.colours)
+    }
+
+    if index_count > 0 && mesh.indices != nil {
+        copy(slice.from_ptr(mesh.indices, index_count), data.indices)
+    }
+}
+
+@(private = "file")
+build_and_upload_raylib_mesh :: proc(data: Mesh_Data, is_dynamic: bool) -> (raylib_mesh: rl.Mesh, capacity: Mesh_Buffer_Capacity, success: bool) {
+    vertex_count := len(data.positions)
+    if vertex_count == 0 {
+        return {}, {}, false
+    }
+
+    has_uvs := len(data.uvs) == vertex_count
+    has_normals := len(data.normals) == vertex_count
+    has_colours := len(data.colours) == vertex_count
+    has_indices := len(data.indices) > 0
+    index_count := len(data.indices)
+
+    raylib_mesh.vertexCount = i32(vertex_count)
+    raylib_mesh.triangleCount = has_indices ? i32(index_count / 3) : i32(vertex_count / 3)
+
+    // Allocate using rl.MemAlloc so rl.UnloadMesh frees via Raylib's matching RL_FREE
+    raylib_mesh.vertices = cast([^]f32)rl.MemAlloc(u32(vertex_count * size_of(Vector3)))
+    if raylib_mesh.vertices == nil {
+        return {}, {}, false
+    }
+
+    if has_uvs {
+        raylib_mesh.texcoords = cast([^]f32)rl.MemAlloc(u32(vertex_count * size_of(Vector2)))
+    }
+    if has_normals {
+        raylib_mesh.normals = cast([^]f32)rl.MemAlloc(u32(vertex_count * size_of(Vector3)))
+    }
+    if has_colours {
+        raylib_mesh.colors = cast([^]u8)rl.MemAlloc(u32(vertex_count * size_of(Colour)))
+    }
+    if has_indices {
+        raylib_mesh.indices = cast([^]u16)rl.MemAlloc(u32(index_count * size_of(u16)))
+    }
+
+    populate_raylib_mesh_buffers(&raylib_mesh, data)
+    rl.UploadMesh(&raylib_mesh, is_dynamic)
+
+    capacity = Mesh_Buffer_Capacity {
+        vertex_capacity = vertex_count,
+        index_capacity  = index_count,
+        has_uvs         = has_uvs,
+        has_normals     = has_normals,
+        has_colours     = has_colours,
+        has_indices     = has_indices,
+    }
+
+    return raylib_mesh, capacity, true
 }

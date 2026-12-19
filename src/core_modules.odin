@@ -117,8 +117,9 @@ Version_Comparison_Operation :: enum {
 
 @(private = "file")
 _module_manager: struct {
-    active_namespaces: map[string]bool,
-    indexed_modules:   [dynamic]Module,
+    active_namespaces:   map[string]bool,
+    disabled_module_ids: map[string]bool,
+    indexed_modules:     [dynamic]Module,
 }
 
 // =============================================================================
@@ -128,6 +129,9 @@ _module_manager: struct {
 @(private)
 modules_init :: proc() {
     _module_manager.active_namespaces = make(map[string]bool)
+    if _module_manager.disabled_module_ids == nil {
+        _module_manager.disabled_module_ids = make(map[string]bool)
+    }
     _module_manager.indexed_modules = make([dynamic]Module)
 
     if !index_modules() {
@@ -198,6 +202,14 @@ modules_shutdown :: proc() {
     }
     delete(_module_manager.active_namespaces)
     _module_manager.active_namespaces = nil
+
+    if _module_manager.disabled_module_ids != nil {
+        for identifier in _module_manager.disabled_module_ids {
+            delete(identifier)
+        }
+        delete(_module_manager.disabled_module_ids)
+        _module_manager.disabled_module_ids = nil
+    }
 
     for &module in _module_manager.indexed_modules {
         unload_module(&module)
@@ -368,7 +380,13 @@ sort_modules :: proc() -> bool {
     dependents := make([][dynamic]int, module_count, context.temp_allocator)
 
     for index in 0 ..< module_count {
-        is_valid[index] = !_module_manager.indexed_modules[index].has_invalid_manifest
+        module := &_module_manager.indexed_modules[index]
+        is_disabled := modules_is_disabled(module.id)
+        if is_disabled {
+            log.infof("Module '%s' skipped because it is disabled by configuration", module.id)
+        }
+
+        is_valid[index] = !module.has_invalid_manifest && !is_disabled
         dependents[index] = make([dynamic]int, context.temp_allocator)
     }
 
@@ -582,8 +600,35 @@ unload_module :: proc(module: ^Module) {
 }
 
 // =============================================================================
-// Public Module Queries
+// Public Module Queries & Filtering
 // =============================================================================
+
+modules_set_disabled_ids :: proc(module_ids: []string) {
+    if _module_manager.disabled_module_ids == nil {
+        _module_manager.disabled_module_ids = make(map[string]bool)
+    } else {
+        for identifier in _module_manager.disabled_module_ids {
+            delete(identifier)
+        }
+        clear(&_module_manager.disabled_module_ids)
+    }
+
+    for module_id in module_ids {
+        normalised := normalise_module_identifier(module_id, context.temp_allocator)
+        if len(normalised) > 0 && !(normalised in _module_manager.disabled_module_ids) {
+            _module_manager.disabled_module_ids[strings.clone(normalised, context.allocator)] = true
+        }
+    }
+}
+
+modules_is_disabled :: proc(module_id: string) -> bool {
+    if _module_manager.disabled_module_ids == nil {
+        return false
+    }
+
+    normalised := normalise_module_identifier(module_id, context.temp_allocator)
+    return _module_manager.disabled_module_ids[normalised] or_else false
+}
 
 get_loaded_module_ids :: proc(allocator := context.temp_allocator) -> []string {
     identifiers := make([dynamic]string, 0, len(_module_manager.indexed_modules), allocator)

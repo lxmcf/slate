@@ -586,6 +586,55 @@ end_blend_mode :: proc() {
     }
 }
 
+set_depth_test_enabled :: #force_inline proc(enabled: bool) {
+    rlgl.DrawRenderBatchActive()
+
+    if enabled {
+        rlgl.EnableDepthTest()
+    } else {
+        rlgl.DisableDepthTest()
+    }
+}
+
+set_depth_write_enabled :: #force_inline proc(enabled: bool) {
+    rlgl.DrawRenderBatchActive()
+
+    if enabled {
+        rlgl.EnableDepthMask()
+    } else {
+        rlgl.DisableDepthMask()
+    }
+}
+
+set_backface_culling_enabled :: #force_inline proc(enabled: bool) {
+    rlgl.DrawRenderBatchActive()
+
+    if enabled {
+        rlgl.EnableBackfaceCulling()
+    } else {
+        rlgl.DisableBackfaceCulling()
+    }
+}
+
+set_wireframe_enabled :: #force_inline proc(enabled: bool) {
+    rlgl.DrawRenderBatchActive()
+
+    if enabled {
+        rlgl.EnableWireMode()
+    } else {
+        rlgl.DisableWireMode()
+    }
+}
+
+// FIXEME: Function not defined
+// Changed pushed upstream to Odin: https://github.com/odin-lang/Odin/pull/8916
+clear_depth_buffer :: #force_inline proc() {
+    rlgl.DrawRenderBatchActive()
+    rlgl.ColorMask(false, false, false, false)
+    rlgl.ClearScreenBuffers()
+    rlgl.ColorMask(true, true, true, true)
+}
+
 @(private)
 reset_scissor_stack :: proc() {
     if _scissor_depth > 0 {

@@ -1,6 +1,5 @@
 package slate
 
-import "core:encoding/json"
 import "core:fmt"
 import "core:math"
 import "core:mem"
@@ -540,8 +539,8 @@ terminal_load_theme :: proc(resource_id: string) -> bool {
     }
 
     data: Theme_JSON
-    if unmarshal_error := json.unmarshal(raw_bytes, &data, allocator = context.temp_allocator); unmarshal_error != nil {
-        terminal_log("theme: failed to parse '%s': %v", resource_id, unmarshal_error)
+    if !vfs_unmarshal_json(raw_bytes, &data) {
+        terminal_log("theme: failed to parse '%s'", resource_id)
         return false
     }
 

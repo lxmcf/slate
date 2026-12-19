@@ -30,6 +30,10 @@ Bounding_Box :: struct {
     maximum: Vector3,
 }
 
+Frustum :: struct {
+    planes: [6]Vector4, // Normal (xyz) + distance (w); inward-pointing normal
+}
+
 // =============================================================================
 // General Ray Helpers
 // =============================================================================
@@ -480,11 +484,50 @@ check_collision_sphere_box :: #force_inline proc(centre: Vector3, radius: f32, b
     return check_collision_box_sphere(box, centre, radius)
 }
 
+check_collision_frustum_point :: #force_inline proc(frustum: Frustum, point: Vector3) -> bool {
+    for plane in frustum.planes {
+        if linalg.dot(plane.xyz, point) + plane.w < 0.0 {
+            return false
+        }
+    }
+
+    return true
+}
+
+check_collision_frustum_sphere :: #force_inline proc(frustum: Frustum, centre: Vector3, radius: f32) -> bool {
+    for plane in frustum.planes {
+        if linalg.dot(plane.xyz, centre) + plane.w < -radius {
+            return false
+        }
+    }
+
+    return true
+}
+
+check_collision_frustum_box :: proc(frustum: Frustum, box: Bounding_Box) -> bool {
+    for plane in frustum.planes {
+        positive_vertex := Vector3 {
+            plane.x >= 0.0 ? box.maximum.x : box.minimum.x,
+            plane.y >= 0.0 ? box.maximum.y : box.minimum.y,
+            plane.z >= 0.0 ? box.maximum.z : box.minimum.z,
+        }
+
+        if linalg.dot(plane.xyz, positive_vertex) + plane.w < 0.0 {
+            return false
+        }
+    }
+
+    return true
+}
+
 check_collision_3d :: proc {
     check_collision_boxes,
     check_collision_spheres,
     check_collision_box_sphere,
     check_collision_sphere_box,
+    check_collision_frustum_point,
+    check_collision_frustum_sphere,
+    check_collision_frustum_box,
 }
 
 check_collision :: proc {
@@ -496,6 +539,9 @@ check_collision :: proc {
     check_collision_spheres,
     check_collision_box_sphere,
     check_collision_sphere_box,
+    check_collision_frustum_point,
+    check_collision_frustum_sphere,
+    check_collision_frustum_box,
 }
 
 get_world_bounding_box :: proc(local_box: Bounding_Box, position: Vector3, scale: Vector3 = {1.0, 1.0, 1.0}) -> Bounding_Box {
