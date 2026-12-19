@@ -628,12 +628,12 @@ set_wireframe_enabled :: #force_inline proc(enabled: bool) {
 
 // FIXEME: Function not defined
 // Changed pushed upstream to Odin: https://github.com/odin-lang/Odin/pull/8916
-clear_depth_buffer :: #force_inline proc() {
-    rlgl.DrawRenderBatchActive()
-    rlgl.ColorMask(false, false, false, false)
-    rlgl.ClearScreenBuffers()
-    rlgl.ColorMask(true, true, true, true)
-}
+// clear_depth_buffer :: #force_inline proc() {
+//     rlgl.DrawRenderBatchActive()
+//     rlgl.ColorMask(false, false, false, false)
+//     rlgl.ClearScreenBuffers()
+//     rlgl.ColorMask(true, true, true, true)
+// }
 
 @(private)
 reset_scissor_stack :: proc() {

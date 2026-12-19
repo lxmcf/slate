@@ -465,7 +465,7 @@ sprite_loader :: proc(files: []VFS_File) {
             continue
         }
 
-        image_resource_id, image_found := vfs_resolve_asset_file_id(file, data.file, &scratch_buffer, .Assets)
+        image_resource_id, image_found := vfs_resolve_file_id(file, data.file, &scratch_buffer, .Files)
         if !image_found {
             log.errorf("Image '%s' not found for sprite '%s'", image_resource_id, vfs_file_identifier(file))
             continue

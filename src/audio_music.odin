@@ -357,13 +357,13 @@ music_loader :: proc(files: []VFS_File) {
             continue
         }
 
-        audio_resource_id, audio_found := vfs_resolve_asset_file_id(file, data.file, &scratch_buffer, .Assets)
+        audio_resource_id, audio_found := vfs_resolve_file_id(file, data.file, &scratch_buffer, .Files)
         if !audio_found {
             log.errorf("Music stream '%s' not found for '%s'", audio_resource_id, vfs_file_identifier(file))
             continue
         }
 
-        audio_stream_bytes, audio_read_success := vfs_read_bytes(audio_resource_id, context.allocator)
+        audio_stream_bytes, audio_read_success := vfs_read_bytes(audio_resource_id, .Files, context.allocator)
         if !audio_read_success || len(audio_stream_bytes) == 0 {
             log.errorf("Failed to read music stream '%s' for '%s'", audio_resource_id, vfs_file_identifier(file))
             if audio_stream_bytes != nil {
@@ -387,7 +387,7 @@ music_loader :: proc(files: []VFS_File) {
 
         group_hash := Resource_Hash(0)
         if len(data.group) > 0 {
-            group_identifier := vfs_resolve_relative_id(file, data.group, &scratch_buffer)
+            group_identifier := vfs_qualify_resource_id(file, data.group, &scratch_buffer)
             group_hash = resource_hash(group_identifier)
         }
 

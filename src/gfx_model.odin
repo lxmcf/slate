@@ -1074,7 +1074,7 @@ model_loader :: proc(files: []VFS_File) {
             continue
         }
 
-        model_resource_id, model_found := vfs_resolve_asset_file_id(file, manifest.file, &model_path_buffer, .Assets)
+        model_resource_id, model_found := vfs_resolve_file_id(file, manifest.file, &model_path_buffer, .Files)
         if !model_found {
             log.errorf("Model file '%s' not found for '%s'", model_resource_id, vfs_file_identifier(file))
             continue
@@ -1102,7 +1102,7 @@ model_loader :: proc(files: []VFS_File) {
         raylib_model.transform = transform
 
         if len(manifest.shader) > 0 {
-            shader_id := vfs_resolve_relative_id(file, manifest.shader, &scratch_buffer)
+            shader_id := vfs_qualify_resource_id(file, manifest.shader, &scratch_buffer)
             if shader_handle, shader_found := get_shader_handle(shader_id); shader_found {
                 if raylib_shader, shader_valid := shader_get_raylib_shader(shader_handle); shader_valid {
                     apply_shader_to_all_materials(&raylib_model, raylib_shader)
@@ -1124,7 +1124,7 @@ model_loader :: proc(files: []VFS_File) {
         animation_source := len(manifest.animations_file) > 0 ? manifest.animations_file : manifest.file
 
         if len(manifest.animations_file) > 0 || model_format_supports_animations(animation_source) {
-            animation_resource_id, animation_found := vfs_resolve_asset_file_id(file, animation_source, &animation_path_buffer, .Assets)
+            animation_resource_id, animation_found := vfs_resolve_file_id(file, animation_source, &animation_path_buffer, .Files)
             if animation_found {
                 cstring_animation_path := buffer_write_cstring(&cstring_buffer, animation_resource_id)
 
@@ -1175,8 +1175,11 @@ model_loader :: proc(files: []VFS_File) {
 
         if stored_asset, stored_ok := registry_get(&_model_manager.registry, handle); stored_ok {
             if len(manifest.texture) > 0 && stored_asset.model.materialCount > 0 {
-                texture_id, _ := vfs_resolve_asset_file_id(file, manifest.texture, &scratch_buffer, .Assets)
-                assign_material_texture_from_vfs(stored_asset, 0, texture_id, .ALBEDO)
+                if texture_id, texture_found := vfs_resolve_file_id(file, manifest.texture, &scratch_buffer, .Files); texture_found {
+                    assign_material_texture_from_vfs(stored_asset, 0, texture_id, .ALBEDO)
+                } else {
+                    log.errorf("Model texture '%s' not found for '%s'", texture_id, vfs_file_identifier(file))
+                }
             }
 
             for material_key, material_data in manifest.materials {
@@ -1186,8 +1189,11 @@ model_loader :: proc(files: []VFS_File) {
                 }
 
                 if len(material_data.albedo) > 0 {
-                    texture_id, _ := vfs_resolve_asset_file_id(file, material_data.albedo, &scratch_buffer, .Assets)
-                    assign_material_texture_from_vfs(stored_asset, material_index, texture_id, .ALBEDO)
+                    if texture_id, texture_found := vfs_resolve_file_id(file, material_data.albedo, &scratch_buffer, .Files); texture_found {
+                        assign_material_texture_from_vfs(stored_asset, material_index, texture_id, .ALBEDO)
+                    } else {
+                        log.errorf("Material %d albedo texture '%s' not found for '%s'", material_index, texture_id, vfs_file_identifier(file))
+                    }
                 }
 
                 if colour_string, has_colour := material_data.colour.?; has_colour {
@@ -1261,7 +1267,7 @@ assign_material_texture_from_vfs :: proc(model_asset: ^Model_Asset, material_ind
         return false
     }
 
-    image_bytes, read_success := vfs_read_bytes(texture_resource_id, context.temp_allocator)
+    image_bytes, read_success := vfs_read_bytes(texture_resource_id, .Files, context.temp_allocator)
     if !read_success || len(image_bytes) == 0 {
         log.errorf("Failed to read model texture '%s'", texture_resource_id)
         return false

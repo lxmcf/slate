@@ -139,7 +139,7 @@ atlas_load_image :: proc(resource_id: string) -> (size: Vector2, hash: Resource_
         return {f32(image.width), f32(image.height)}, hash, true
     }
 
-    raw_bytes, read_success := vfs_read_bytes(resource_id, context.temp_allocator)
+    raw_bytes, read_success := vfs_read_bytes(resource_id, .Files, context.temp_allocator)
     if !read_success {
         log.errorf("Missing file '%s'", resource_id)
 

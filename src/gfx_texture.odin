@@ -688,7 +688,7 @@ texture_loader :: proc(files: []VFS_File) {
             continue
         }
 
-        image_resource_id, image_found := vfs_resolve_asset_file_id(file, data.file, &image_buffer, .Assets)
+        image_resource_id, image_found := vfs_resolve_file_id(file, data.file, &image_buffer, .Files)
         if !image_found {
             log.errorf("Image '%s' not found for texture '%s'", image_resource_id, vfs_file_identifier(file))
             continue
@@ -720,7 +720,7 @@ texture_loader :: proc(files: []VFS_File) {
     // Pass 2: Read winning image files and upload standalone textures
     for texture_hash in staged_order {
         entry := staged_textures[texture_hash]
-        image_bytes, image_read_success := vfs_read_bytes(entry.image_id, context.temp_allocator)
+        image_bytes, image_read_success := vfs_read_bytes(entry.image_id, .Files, context.temp_allocator)
         if !image_read_success || len(image_bytes) == 0 {
             log.errorf("Failed to read image file '%s' for texture '%s'", entry.image_id, entry.identifier)
             continue

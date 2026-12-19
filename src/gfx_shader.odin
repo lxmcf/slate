@@ -370,7 +370,7 @@ load_shader_stage_source :: proc(file: VFS_File, stage_path: string, stage_label
         return nil, true
     }
 
-    resolved_path, path_found := vfs_resolve_asset_file_id(file, stage_path, scratch_buffer, .Assets)
+    resolved_path, path_found := vfs_resolve_file_id(file, stage_path, scratch_buffer, .Assets)
     if !path_found {
         log.errorf("'%s' referenced missing %s shader '%s'", vfs_file_identifier(file), stage_label, resolved_path)
         return nil, false
@@ -435,13 +435,13 @@ shader_loader :: proc(files: []VFS_File) {
                 remap_shader_attributes(&raylib_shader, manifest.is_lighting)
             }
         } else if len(manifest.file) > 0 {
-            combined_path, path_found := vfs_resolve_asset_file_id(file, manifest.file, &scratch_buffer, .Assets)
+            combined_path, path_found := vfs_resolve_file_id(file, manifest.file, &scratch_buffer, .Files)
             if !path_found {
                 log.errorf("'%s' referenced missing GLSL file '%s'", vfs_file_identifier(file), combined_path)
                 continue
             }
 
-            combined_source, combined_read_success := vfs_read_text(combined_path, context.temp_allocator)
+            combined_source, combined_read_success := vfs_read_text(combined_path, .Files, context.temp_allocator)
             if !combined_read_success {
                 log.errorf("'%s' failed to read GLSL file '%s'", vfs_file_identifier(file), combined_path)
                 continue

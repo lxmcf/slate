@@ -265,7 +265,7 @@ audio_group_loader :: proc(files: []VFS_File) {
         }
 
         group_name := vfs_build_asset_id(file, data.name, &name_buffer)
-        parent_name := len(data.parent) > 0 ? vfs_resolve_relative_id(file, data.parent, &parent_buffer) : ""
+        parent_name := len(data.parent) > 0 ? vfs_qualify_resource_id(file, data.parent, &parent_buffer) : ""
 
         create_audio_group(group_name, parent_name, data.volume)
     }

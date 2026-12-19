@@ -517,13 +517,13 @@ sound_loader :: proc(files: []VFS_File) {
         loaded_sounds := make([dynamic]rl.Sound, context.temp_allocator)
 
         for relative_audio_path in target_relative_files {
-            sound_resource_id, sound_found := vfs_resolve_asset_file_id(file, relative_audio_path, &scratch_buffer, .Assets)
+            sound_resource_id, sound_found := vfs_resolve_file_id(file, relative_audio_path, &scratch_buffer, .Files)
             if !sound_found {
                 log.errorf("Sound data '%s' not found for '%s'", sound_resource_id, vfs_file_identifier(file))
                 continue
             }
 
-            audio_bytes, audio_read_success := vfs_read_bytes(sound_resource_id, context.temp_allocator)
+            audio_bytes, audio_read_success := vfs_read_bytes(sound_resource_id, .Files, context.temp_allocator)
             if !audio_read_success {
                 log.errorf("Failed to read sound data '%s' for '%s'", sound_resource_id, vfs_file_identifier(file))
                 continue
@@ -555,7 +555,7 @@ sound_loader :: proc(files: []VFS_File) {
 
         group_hash := Resource_Hash(0)
         if len(data.group) > 0 {
-            group_identifier := vfs_resolve_relative_id(file, data.group, &scratch_buffer)
+            group_identifier := vfs_qualify_resource_id(file, data.group, &scratch_buffer)
             group_hash = resource_hash(group_identifier)
         }
 
