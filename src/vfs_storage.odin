@@ -8,14 +8,9 @@ import "core:os"
 import "core:path/filepath"
 import "core:path/slashpath"
 import "core:strings"
+
 import "log"
 
-// =============================================================================
-// Constants & Configuration
-// =============================================================================
-
-@(private = "file")
-DEFAULT_STORAGE_APPLICATION_NAME :: #config(STORAGE_APPLICATION_NAME, "slate")
 
 // =============================================================================
 // Types & Errors

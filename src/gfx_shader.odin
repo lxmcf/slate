@@ -17,8 +17,171 @@ DEFAULT_LIGHTING_SHADER :: #load("assets/shaders/lighting.glsl", string)
 @(private = "file")
 DEFAULT_BILLBOARD_UNLIT_SHADER :: #load("assets/shaders/billboard_unlit.glsl", string)
 
+@(private = "file")
+BUILTIN_BLUR_SHADER :: #load("assets/shaders/blur.glsl", string)
+
+@(private = "file")
+BUILTIN_VIGNETTE_SHADER :: #load("assets/shaders/vignette.glsl", string)
+
+@(private = "file")
+BUILTIN_COLOUR_GRADE_SHADER :: #load("assets/shaders/colour_grade.glsl", string)
+
+@(private = "file")
+BUILTIN_CHROMATIC_ABERRATION_SHADER :: #load("assets/shaders/chromatic_aberration.glsl", string)
+
+@(private = "file")
+BUILTIN_CRT_SHADER :: #load("assets/shaders/crt.glsl", string)
+
+@(private = "file")
+BUILTIN_PIXELATE_SHADER :: #load("assets/shaders/pixelate.glsl", string)
+
+@(private = "file")
+BUILTIN_FLASH_SHADER :: #load("assets/shaders/flash.glsl", string)
+
+@(private = "file")
+BUILTIN_OUTLINE_SHADER :: #load("assets/shaders/outline.glsl", string)
+
+@(private = "file")
+BUILTIN_WAVE_SHADER :: #load("assets/shaders/wave.glsl", string)
+
 DEFAULT_LIGHTING_SHADER_RESOURCE_ID :: ENGINE_NAMESPACE + ":lighting"
 DEFAULT_BILLBOARD_UNLIT_SHADER_RESOURCE_ID :: ENGINE_NAMESPACE + ":billboard_unlit"
+
+SHADER_BLUR_RESOURCE_ID :: ENGINE_NAMESPACE + ":blur"
+SHADER_VIGNETTE_RESOURCE_ID :: ENGINE_NAMESPACE + ":vignette"
+SHADER_COLOUR_GRADE_RESOURCE_ID :: ENGINE_NAMESPACE + ":colour_grade"
+SHADER_CHROMATIC_ABERRATION_RESOURCE_ID :: ENGINE_NAMESPACE + ":chromatic_aberration"
+SHADER_CRT_RESOURCE_ID :: ENGINE_NAMESPACE + ":crt"
+SHADER_PIXELATE_RESOURCE_ID :: ENGINE_NAMESPACE + ":pixelate"
+SHADER_FLASH_RESOURCE_ID :: ENGINE_NAMESPACE + ":flash"
+SHADER_OUTLINE_RESOURCE_ID :: ENGINE_NAMESPACE + ":outline"
+SHADER_WAVE_RESOURCE_ID :: ENGINE_NAMESPACE + ":wave"
+
+// =============================================================================
+// Built-In Shader Option Presets
+// =============================================================================
+
+Blur_Options :: struct {
+    radius:     f32,
+    direction:  Vector2,
+    resolution: Vector2,
+}
+
+DEFAULT_BLUR_OPTIONS :: Blur_Options {
+    radius     = 4.0,
+    direction  = {1.0, 1.0},
+    resolution = {0.0, 0.0},
+}
+
+Vignette_Options :: struct {
+    colour:     Colour,
+    radius:     f32,
+    softness:   f32,
+    intensity:  f32,
+    resolution: Vector2,
+}
+
+DEFAULT_VIGNETTE_OPTIONS :: Vignette_Options {
+    colour     = BLACK,
+    radius     = 0.55,
+    softness   = 0.40,
+    intensity  = 0.75,
+    resolution = {0.0, 0.0},
+}
+
+Colour_Grade_Options :: struct {
+    brightness: f32,
+    contrast:   f32,
+    saturation: f32,
+    greyscale:  f32,
+    sepia:      f32,
+    tint:       Colour,
+}
+
+DEFAULT_COLOUR_GRADE_OPTIONS :: Colour_Grade_Options {
+    brightness = 0.0,
+    contrast   = 1.0,
+    saturation = 1.0,
+    greyscale  = 0.0,
+    sepia      = 0.0,
+    tint       = WHITE,
+}
+
+Chromatic_Aberration_Options :: struct {
+    intensity:  f32,
+    falloff:    f32,
+    resolution: Vector2,
+}
+
+DEFAULT_CHROMATIC_ABERRATION_OPTIONS :: Chromatic_Aberration_Options {
+    intensity  = 3.0,
+    falloff    = 1.0,
+    resolution = {0.0, 0.0},
+}
+
+CRT_Options :: struct {
+    curvature:          f32,
+    scanline_intensity: f32,
+    aberration:         f32,
+    vignette_intensity: f32,
+    resolution:         Vector2,
+}
+
+DEFAULT_CRT_OPTIONS :: CRT_Options {
+    curvature          = 0.15,
+    scanline_intensity = 0.25,
+    aberration         = 1.0,
+    vignette_intensity = 0.35,
+    resolution         = {0.0, 0.0},
+}
+
+Pixelate_Options :: struct {
+    pixel_size: f32,
+    resolution: Vector2,
+}
+
+DEFAULT_PIXELATE_OPTIONS :: Pixelate_Options {
+    pixel_size = 4.0,
+    resolution = {0.0, 0.0},
+}
+
+Flash_Options :: struct {
+    colour: Colour,
+    amount: f32,
+}
+
+DEFAULT_FLASH_OPTIONS :: Flash_Options {
+    colour = WHITE,
+    amount = 1.0,
+}
+
+Outline_Options :: struct {
+    colour:          Colour,
+    thickness:       f32,
+    alpha_threshold: f32,
+    resolution:      Vector2,
+}
+
+DEFAULT_OUTLINE_OPTIONS :: Outline_Options {
+    colour          = WHITE,
+    thickness       = 1.0,
+    alpha_threshold = 0.1,
+    resolution      = {0.0, 0.0},
+}
+
+Wave_Options :: struct {
+    time:      f32,
+    amplitude: Vector2,
+    frequency: Vector2,
+    speed:     Vector2,
+}
+
+DEFAULT_WAVE_OPTIONS :: Wave_Options {
+    time      = -1.0,
+    amplitude = {0.01, 0.01},
+    frequency = {20.0, 20.0},
+    speed     = {3.0, 2.5},
+}
 
 // =============================================================================
 // Types & Handles
@@ -29,6 +192,7 @@ Shader_Asset :: struct {
     shader:            rl.Shader,
     uniform_locations: map[string]i32,
     is_lighting:       bool,
+    is_builtin:        bool,
 }
 
 Shader_Handle :: Handle(Shader_Asset)
@@ -96,6 +260,16 @@ shaders_init :: proc() -> bool {
 
     register_embedded_shader(DEFAULT_LIGHTING_SHADER_RESOURCE_ID, DEFAULT_LIGHTING_SHADER, is_lighting = true, label = "3D lighting")
     register_embedded_shader(DEFAULT_BILLBOARD_UNLIT_SHADER_RESOURCE_ID, DEFAULT_BILLBOARD_UNLIT_SHADER, is_lighting = false, label = "unlit billboard")
+
+    register_embedded_shader(SHADER_BLUR_RESOURCE_ID, BUILTIN_BLUR_SHADER, is_lighting = false, label = "blur")
+    register_embedded_shader(SHADER_VIGNETTE_RESOURCE_ID, BUILTIN_VIGNETTE_SHADER, is_lighting = false, label = "vignette")
+    register_embedded_shader(SHADER_COLOUR_GRADE_RESOURCE_ID, BUILTIN_COLOUR_GRADE_SHADER, is_lighting = false, label = "colour grade")
+    register_embedded_shader(SHADER_CHROMATIC_ABERRATION_RESOURCE_ID, BUILTIN_CHROMATIC_ABERRATION_SHADER, is_lighting = false, label = "chromatic aberration")
+    register_embedded_shader(SHADER_CRT_RESOURCE_ID, BUILTIN_CRT_SHADER, is_lighting = false, label = "CRT")
+    register_embedded_shader(SHADER_PIXELATE_RESOURCE_ID, BUILTIN_PIXELATE_SHADER, is_lighting = false, label = "pixelate")
+    register_embedded_shader(SHADER_FLASH_RESOURCE_ID, BUILTIN_FLASH_SHADER, is_lighting = false, label = "flash")
+    register_embedded_shader(SHADER_OUTLINE_RESOURCE_ID, BUILTIN_OUTLINE_SHADER, is_lighting = false, label = "outline")
+    register_embedded_shader(SHADER_WAVE_RESOURCE_ID, BUILTIN_WAVE_SHADER, is_lighting = false, label = "wave")
 
     _shader_manager.is_active = false
     _shader_manager.is_initialised = true
@@ -194,6 +368,122 @@ end_shader :: proc() {
 
     rl.EndShaderMode()
     _shader_manager.is_active = false
+}
+
+// =============================================================================
+// Built-In Shader Configuration Helpers
+// =============================================================================
+
+shader_configure_blur :: proc(options: Blur_Options = DEFAULT_BLUR_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_BLUR_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    direction := options.direction
+    if direction.x == 0.0 && direction.y == 0.0 {
+        direction = {1.0, 1.0}
+    }
+
+    shader_set_vector2(target, "resolution", resolve_shader_resolution(options.resolution))
+    shader_set_vector2(target, "direction", direction)
+    shader_set_float(target, "radius", max(0.0, options.radius))
+}
+
+shader_configure_vignette :: proc(options: Vignette_Options = DEFAULT_VIGNETTE_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_VIGNETTE_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    shader_set_vector2(target, "resolution", resolve_shader_resolution(options.resolution))
+    shader_set_colour(target, "vignetteColour", options.colour)
+    shader_set_float(target, "radius", options.radius)
+    shader_set_float(target, "softness", max(0.001, options.softness))
+    shader_set_float(target, "intensity", clamp(options.intensity, 0.0, 1.0))
+}
+
+shader_configure_colour_grade :: proc(options: Colour_Grade_Options = DEFAULT_COLOUR_GRADE_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_COLOUR_GRADE_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    shader_set_float(target, "brightness", clamp(options.brightness, -1.0, 1.0))
+    shader_set_float(target, "contrast", max(0.0, options.contrast))
+    shader_set_float(target, "saturation", max(0.0, options.saturation))
+    shader_set_float(target, "greyscale", clamp(options.greyscale, 0.0, 1.0))
+    shader_set_float(target, "sepia", clamp(options.sepia, 0.0, 1.0))
+    shader_set_colour(target, "gradeTint", options.tint)
+}
+
+shader_configure_chromatic_aberration :: proc(options: Chromatic_Aberration_Options = DEFAULT_CHROMATIC_ABERRATION_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_CHROMATIC_ABERRATION_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    shader_set_vector2(target, "resolution", resolve_shader_resolution(options.resolution))
+    shader_set_float(target, "intensity", options.intensity)
+    shader_set_float(target, "falloff", clamp(options.falloff, 0.0, 2.0))
+}
+
+shader_configure_crt :: proc(options: CRT_Options = DEFAULT_CRT_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_CRT_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    shader_set_vector2(target, "resolution", resolve_shader_resolution(options.resolution))
+    shader_set_float(target, "curvature", max(0.0, options.curvature))
+    shader_set_float(target, "scanlineIntensity", clamp(options.scanline_intensity, 0.0, 1.0))
+    shader_set_float(target, "aberration", max(0.0, options.aberration))
+    shader_set_float(target, "vignetteIntensity", clamp(options.vignette_intensity, 0.0, 1.0))
+}
+
+shader_configure_pixelate :: proc(options: Pixelate_Options = DEFAULT_PIXELATE_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_PIXELATE_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    shader_set_vector2(target, "resolution", resolve_shader_resolution(options.resolution))
+    shader_set_float(target, "pixelSize", max(1.0, options.pixel_size))
+}
+
+shader_configure_flash :: proc(options: Flash_Options = DEFAULT_FLASH_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_FLASH_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    shader_set_colour(target, "flashColour", options.colour)
+    shader_set_float(target, "amount", clamp(options.amount, 0.0, 1.0))
+}
+
+shader_configure_outline :: proc(options: Outline_Options = DEFAULT_OUTLINE_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_OUTLINE_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    shader_set_vector2(target, "resolution", resolve_shader_resolution(options.resolution))
+    shader_set_colour(target, "outlineColour", options.colour)
+    shader_set_float(target, "thickness", max(0.0, options.thickness))
+    shader_set_float(target, "alphaThreshold", clamp(options.alpha_threshold, 0.0, 1.0))
+}
+
+shader_configure_wave :: proc(options: Wave_Options = DEFAULT_WAVE_OPTIONS, handle: Shader_Handle = {}) {
+    target := resolve_builtin_shader_handle(handle, SHADER_WAVE_RESOURCE_ID)
+    if !shader_is_valid(target) {
+        return
+    }
+
+    effective_time := options.time >= 0.0 ? options.time : f32(get_time())
+    shader_set_float(target, "time", effective_time)
+    shader_set_vector2(target, "amplitude", options.amplitude)
+    shader_set_vector2(target, "frequency", options.frequency)
+    shader_set_vector2(target, "speed", options.speed)
 }
 
 // =============================================================================
@@ -370,13 +660,13 @@ load_shader_stage_source :: proc(file: VFS_File, stage_path: string, stage_label
         return nil, true
     }
 
-    resolved_path, path_found := vfs_resolve_file_id(file, stage_path, scratch_buffer, .Assets)
+    resolved_path, path_found := vfs_resolve_file_id(file, stage_path, scratch_buffer, .Files)
     if !path_found {
         log.errorf("'%s' referenced missing %s shader '%s'", vfs_file_identifier(file), stage_label, resolved_path)
         return nil, false
     }
 
-    code, read_success := vfs_read_text(resolved_path, context.temp_allocator)
+    code, read_success := vfs_read_text(resolved_path, .Files, context.temp_allocator)
     if !read_success {
         log.errorf("'%s' failed to read %s shader '%s'", vfs_file_identifier(file), stage_label, resolved_path)
         return nil, false
@@ -464,6 +754,7 @@ shader_loader :: proc(files: []VFS_File) {
             shader            = raylib_shader,
             uniform_locations = make(map[string]i32),
             is_lighting       = manifest.is_lighting,
+            is_builtin        = false,
         }
 
         registry_register(&_shader_manager.registry, shader_hash, asset)
@@ -609,12 +900,12 @@ unregister_shader_by_handle :: proc(handle: Shader_Handle) -> bool {
         return false
     }
 
-    shader_hash, exists := registry_get_hash_by_handle(&_shader_manager.registry, handle)
+    shader_asset, exists := registry_get(&_shader_manager.registry, handle)
     if !exists {
         return false
     }
 
-    if shader_hash == resource_hash(DEFAULT_LIGHTING_SHADER_RESOURCE_ID) || shader_hash == resource_hash(DEFAULT_BILLBOARD_UNLIT_SHADER_RESOURCE_ID) {
+    if shader_asset.is_builtin {
         log.warn("Cannot unregister built-in engine shader")
         return false
     }
@@ -645,6 +936,32 @@ unregister_shader :: proc {
 // =============================================================================
 
 @(private = "file")
+resolve_builtin_shader_handle :: #force_inline proc(handle: Shader_Handle, resource_id: string) -> Shader_Handle {
+    if handle.generation > 0 {
+        return handle
+    }
+
+    return get_shader_handle(resource_id) or_else {}
+}
+
+@(private = "file")
+resolve_shader_resolution :: #force_inline proc(requested: Vector2) -> Vector2 {
+    if requested.x > 0.0 && requested.y > 0.0 {
+        return requested
+    }
+
+    if canvas_is_rendering() {
+        virtual_width, virtual_height := canvas_get_dimensions()
+        if virtual_width > 0 && virtual_height > 0 {
+            return Vector2{f32(virtual_width), f32(virtual_height)}
+        }
+    }
+
+    render_width, render_height := get_window_render_size()
+    return Vector2{max(render_width, 1.0), max(render_height, 1.0)}
+}
+
+@(private = "file")
 resolve_shader_uniform :: #force_inline proc(handle: Shader_Handle, uniform_name: string) -> (raylib_shader: rl.Shader, location: i32, found: bool) {
     shader_asset, exists := registry_get(&_shader_manager.registry, handle)
     if !exists {
@@ -671,6 +988,7 @@ register_embedded_shader :: proc(resource_id: string, source: string, is_lightin
         shader            = raylib_shader,
         uniform_locations = make(map[string]i32),
         is_lighting       = is_lighting,
+        is_builtin        = true,
     }
 
     shader_hash := register_resource_id(resource_id)
