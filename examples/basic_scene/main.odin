@@ -2,6 +2,8 @@ package main
 
 import slate "../../src"
 
+APPLICATION_NAME :: "slate"
+
 EXAMPLE_STRING :: "Hello from a simple scene!"
 EXAMPLE_FONT_SIZE :: 60.0
 
@@ -14,7 +16,7 @@ main :: proc() {
         init = init,
     }
 
-    slate.run(callbacks, window_config)
+    slate.run(APPLICATION_NAME, callbacks, window_config)
 }
 
 init :: proc() {

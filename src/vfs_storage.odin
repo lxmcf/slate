@@ -61,9 +61,26 @@ STORAGE_SUBSYSTEM :: Subsystem {
     shutdown   = storage_shutdown,
 }
 
+@(private)
+is_valid_application_name :: proc(application_name: string) -> bool {
+    trimmed_name := strings.trim_space(application_name)
+    if len(trimmed_name) == 0 || trimmed_name == "." || trimmed_name == ".." {
+        return false
+    }
+
+    for byte_value in transmute([]u8)trimmed_name {
+        switch byte_value {
+        case 0, '/', '\\', ':', '<', '>', '"', '|', '?', '*':
+            return false
+        }
+    }
+
+    return true
+}
+
 @(private = "file")
 storage_subsystem_init :: proc() -> bool {
-    storage_error := storage_init(DEFAULT_STORAGE_APPLICATION_NAME)
+    storage_error := storage_init(get_application_name())
 
     return storage_error == nil
 }
@@ -81,16 +98,22 @@ storage_shutdown :: proc() {
 }
 
 @(private)
-storage_init :: proc(application_name: string = DEFAULT_STORAGE_APPLICATION_NAME, custom_directory: string = "", allocator: mem.Allocator = context.allocator) -> Storage_Error {
+storage_init :: proc(application_name: string, custom_directory: string = "", allocator: mem.Allocator = context.allocator) -> Storage_Error {
     if _storage_manager.is_initialised {
         return nil
+    }
+
+    trimmed_application_name := strings.trim_space(application_name)
+    if !is_valid_application_name(trimmed_application_name) {
+        log.errorf("Invalid storage application name '%s'", application_name)
+        return Path_Traversal_Error.Invalid_Path
     }
 
     _storage_manager.allocator = allocator
     target_directory := custom_directory
 
     if len(target_directory) == 0 {
-        resolved_directory, resolution_error := resolve_default_os_storage_directory(application_name, context.temp_allocator)
+        resolved_directory, resolution_error := resolve_default_os_storage_directory(trimmed_application_name, context.temp_allocator)
         if resolution_error != nil {
             return resolution_error
         }
@@ -104,11 +127,16 @@ storage_init :: proc(application_name: string = DEFAULT_STORAGE_APPLICATION_NAME
     }
 
     _storage_manager.root_path = strings.clone(cleaned_directory, allocator)
-    _storage_manager.application_name = strings.clone(application_name, allocator)
+    _storage_manager.application_name = strings.clone(trimmed_application_name, allocator)
 
     if !os.exists(_storage_manager.root_path) {
         if make_directory_error := os.make_directory_all(_storage_manager.root_path); make_directory_error != nil {
             log.errorf("Failed to create storage root directory '%s': %v", _storage_manager.root_path, make_directory_error)
+            delete(_storage_manager.root_path, allocator)
+            delete(_storage_manager.application_name, allocator)
+            _storage_manager.root_path = ""
+            _storage_manager.application_name = ""
+
             return make_directory_error
         }
     }

@@ -4,9 +4,12 @@ import "core:math/rand"
 
 import slate "../../src"
 
+
 // =============================================================================
 // Constants
 // =============================================================================
+
+APPLICATION_NAME :: "slate"
 
 BUNNY_SPRITE_RESOURCE_ID :: "bunnymark:bunny"
 MAXIMUM_BUNNIES :: 80_000
@@ -49,7 +52,7 @@ main :: proc() {
     window_config.target_fps = 0
 
     slate.atlas_set_filter(.Point)
-    slate.run(callbacks, window_config)
+    slate.run(APPLICATION_NAME, callbacks, window_config)
 }
 
 register :: proc() {

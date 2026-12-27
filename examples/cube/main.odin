@@ -4,6 +4,8 @@ import slate "../../src"
 
 BLOCK_HALF_SIZE :: f32(0.75)
 
+APPLICATION_NAME :: "slate"
+
 @(private = "file")
 state: struct {
     camera:     slate.Camera_Handle,
@@ -21,7 +23,7 @@ main :: proc() {
     window_config.title = "Slate Demo | Cube"
     window_config.flags = {.High_DPI, .MSAA_4x}
 
-    slate.run(callbacks, window_config)
+    slate.run(APPLICATION_NAME, callbacks, window_config)
 }
 
 sample_init :: proc() {

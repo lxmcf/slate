@@ -1,5 +1,7 @@
 package slate
 
+import "core:strings"
+
 import "log"
 
 // =============================================================================
@@ -16,6 +18,11 @@ MAXIMUM_SUB_STEPS :: #config(MAXIMUM_SUB_STEPS, 5)
 FIXED_DELTA_TIME :: 1.0 / TICKS_PER_SECOND
 
 DEFAULT_CALLBACKS :: Callbacks{}
+
+@(private = "file")
+_engine_manager: struct {
+    application_name: string,
+}
 
 // =============================================================================
 // Types
@@ -165,8 +172,21 @@ subsystems_shutdown :: proc() {
 // =============================================================================
 
 @(private)
-engine_init :: proc(window_config: Window_Config) -> bool {
-    init_window(window_config)
+engine_init :: proc(application_name: string, window_config: Window_Config) -> bool {
+    trimmed_application_name := strings.trim_space(application_name)
+    if !is_valid_application_name(trimmed_application_name) {
+        log.errorf("Invalid application name '%s'; it must be non-empty and must not contain path separators or reserved characters", application_name)
+        return false
+    }
+
+    _engine_manager.application_name = strings.clone(trimmed_application_name, context.allocator)
+
+    resolved_window_config := window_config
+    if len(resolved_window_config.title) == 0 {
+        resolved_window_config.title = _engine_manager.application_name
+    }
+
+    init_window(resolved_window_config)
     resource_id_init()
     events_init()
     vfs_init()
@@ -181,6 +201,9 @@ engine_init :: proc(window_config: Window_Config) -> bool {
         events_shutdown()
         resource_id_shutdown()
         window_destroy()
+
+        delete(_engine_manager.application_name, context.allocator)
+        _engine_manager.application_name = ""
 
         return false
     }
@@ -199,6 +222,11 @@ engine_shutdown :: proc() {
     events_shutdown()
     resource_id_shutdown()
     window_destroy()
+
+    if len(_engine_manager.application_name) > 0 {
+        delete(_engine_manager.application_name, context.allocator)
+        _engine_manager.application_name = ""
+    }
 }
 
 // =============================================================================
@@ -224,12 +252,17 @@ engine_load_content :: proc() {
     run_module_scripts()
 }
 
+
+get_application_name :: #force_inline proc() -> string {
+    return _engine_manager.application_name
+}
+
 // =============================================================================
 // Execution Entry Point
 // =============================================================================
 
-run :: proc(callbacks: Callbacks = DEFAULT_CALLBACKS, window_config: Window_Config = DEFAULT_WINDOW_CONFIG) {
-    if !engine_init(window_config) {
+run :: proc(application_name: string, callbacks: Callbacks = DEFAULT_CALLBACKS, window_config: Window_Config = DEFAULT_WINDOW_CONFIG) {
+    if !engine_init(application_name, window_config) {
         return
     }
     defer engine_shutdown()
