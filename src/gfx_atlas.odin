@@ -493,6 +493,65 @@ pack_rectangles :: proc() {
 }
 
 @(private = "file")
+extrude_atlas_padding :: proc(page_pixels: []u8, page_width: int, page_height: int, destination_x: int, destination_y: int, item_width: int, item_height: int, padding_per_side: int) {
+    if destination_x < 0 || destination_y < 0 || padding_per_side <= 0 {
+        return
+    }
+
+    clamped_width := min(item_width, page_width - destination_x)
+    clamped_height := min(item_height, page_height - destination_y)
+    if clamped_width <= 0 || clamped_height <= 0 {
+        return
+    }
+
+    destination_stride := page_width * 4
+
+    read_pixel :: #force_inline proc(pixels: []u8, stride: int, x: int, y: int) -> [4]u8 {
+        offset := y * stride + x * 4
+        return {pixels[offset + 0], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]}
+    }
+
+    write_pixel :: #force_inline proc(pixels: []u8, stride: int, page_width: int, page_height: int, x: int, y: int, colour: [4]u8) {
+        if x < 0 || x >= page_width || y < 0 || y >= page_height {
+            return
+        }
+
+        offset := y * stride + x * 4
+        pixels[offset + 0] = colour[0]
+        pixels[offset + 1] = colour[1]
+        pixels[offset + 2] = colour[2]
+        pixels[offset + 3] = colour[3]
+    }
+
+    // Left and right edges
+    for row in 0 ..< clamped_height {
+        pixel_y := destination_y + row
+        left_colour := read_pixel(page_pixels, destination_stride, destination_x, pixel_y)
+        right_colour := read_pixel(page_pixels, destination_stride, destination_x + clamped_width - 1, pixel_y)
+
+        for offset in 1 ..= padding_per_side {
+            write_pixel(page_pixels, destination_stride, page_width, page_height, destination_x - offset, pixel_y, left_colour)
+            write_pixel(page_pixels, destination_stride, page_width, page_height, destination_x + clamped_width - 1 + offset, pixel_y, right_colour)
+        }
+    }
+
+    // Top and bottom edges (including extruded corners)
+    start_x := destination_x - padding_per_side
+    end_x := destination_x + clamped_width + padding_per_side
+
+    for pixel_x in start_x ..< end_x {
+        clamped_x := clamp(pixel_x, destination_x, destination_x + clamped_width - 1)
+        top_colour := read_pixel(page_pixels, destination_stride, clamped_x, destination_y)
+        bottom_colour := read_pixel(page_pixels, destination_stride, clamped_x, destination_y + clamped_height - 1)
+
+        for offset in 1 ..= padding_per_side {
+            write_pixel(page_pixels, destination_stride, page_width, page_height, pixel_x, destination_y - offset, top_colour)
+            write_pixel(page_pixels, destination_stride, page_width, page_height, pixel_x, destination_y + clamped_height - 1 + offset, bottom_colour)
+        }
+    }
+}
+
+@(private = "file")
 generate_gpu_pages :: proc() {
     SHAPES_PIXEL_INSET :: 2
 
@@ -557,6 +616,7 @@ generate_gpu_pages :: proc() {
             padded_y := item.packed_y + half_padding
 
             fast_blit_pixels(page_pixels, page_width, source_image.pixels, source_image.width, item.source, padded_x, padded_y)
+            extrude_atlas_padding(page_pixels, page_width, page_height, padded_x, padded_y, int(item.source.width), int(item.source.height), half_padding)
 
             packed_bounds := Rectangle {
                 x      = f32(padded_x),

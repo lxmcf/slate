@@ -55,6 +55,7 @@ Subsystem :: struct {
 
 @(private = "file")
 ENGINE_SUBSYSTEMS := [?]Subsystem {
+    JOBS_SUBSYSTEM,
     INPUT_SUBSYSTEM,
     STORAGE_SUBSYSTEM,
     LOCALE_SUBSYSTEM,
