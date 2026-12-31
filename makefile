@@ -1,7 +1,7 @@
 CC := odin
 BUILD ?= DEBUG
 
-C_FLAGS := -vet -min-link-libs -strict-style -disallow-do -microarch:native
+C_FLAGS := -vet -min-link-libs -strict-style -disallow-do -microarch:native -incremental
 C_DEFINES :=
 OPT := none
 
@@ -43,12 +43,13 @@ cube: init
 
 	build/cube
 
-block_game: init
-	(cd modules/block_game && zip -r ../../mods/block_game.smod .)
+# This is an internal demo
+demo_voxel: init
+	(cd modules/demo_voxel && zip -r ../../mods/demo_voxel.smod .)
 
-	$(CC) build examples/block_game/ -out:build/block_game $(C_FLAGS) $(C_DEFINES) -o:$(OPT)
+	$(CC) build examples/demo_voxel/ -out:build/demo_voxel $(C_FLAGS) $(C_DEFINES) -o:$(OPT)
 
-	build/block_game
+	build/demo_voxel
 
 init:
 	rm -rf build/

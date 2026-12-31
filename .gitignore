@@ -3,3 +3,7 @@ build/
 mods/*
 
 *.bin
+
+# Demo Stuff
+examples/demo_voxel
+modules/demo_voxel
